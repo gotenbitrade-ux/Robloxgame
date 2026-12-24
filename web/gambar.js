@@ -3,6 +3,7 @@
 import * as T from "three";
 import HD from "./hd.js";
 import { buatLedakan } from "./ledakan.js";
+import { buatApi } from "./api.js";
 
 // keadaan bersama: D = data dari kode game, papan = sedang di peta (bukan galeri)
 export const G = { D: null, map: null, papan: true, time: 0, cv: document.getElementById("c") };
@@ -38,7 +39,7 @@ const MAT = {
   logam: std(0xffffff, { roughness: 0.38, metalness: 0.35 }),
   batu: std(0xffffff, { roughness: 0.92, flatShading: true }),
   neon: new T.MeshBasicMaterial({ color: 0xffffff }),
-  kaca: std(0xffffff, { transparent: true, opacity: 0.5, roughness: 0.15, depthWrite: false }),
+  kaca: std(0xffffff, { transparent: true, opacity: 0.26, roughness: 0.15, depthWrite: false }),
 };
 const pools = {},
   MAX = 2400;
@@ -156,6 +157,7 @@ export function draw(k, base, pose, mutu = "ringan") {
     w = solve(r, base, pose);
   for (const p of r.P) {
     const s = w[p.joint].s;
+    if (k == "Tungku" && p.light) { glow(new T.Vector3().setFromMatrixPosition(w[p.joint]), Math.min(5.5, 4.6 * api.lentera(w[p.joint], s))); continue; }
     tmp.multiplyMatrices(w[p.joint], rel(p, w)).multiply(sc.makeScale(...p.size.map((v) => v * s)));
     const q = p.pool;
     if (q.count < q.instanceMatrix.count) {
@@ -889,11 +891,16 @@ function put(m, p, s, c, al, flat) {
   m.setColorAt(m.count, c);
   m.al.array[m.count++] = al;
 }
-const boom = buatLedakan(S, cam);
+const boom = buatLedakan(S, cam), api = buatApi(S, pools);
+// Bara keluar dari lentera di titik p; `tuju` memberi titik angka Bara di layar
+export const bara = (p, tuju) => { boom.percik(p, mutu > 1 ? 8 : 18, 1.2); api.keluar(p, tuju, (o, n) => boom.percik(o, n, 0.35)); };
+// titik di depan kamera yang tampak di posisi layar (x, y)
+export function titikLayar(x, y, jarak = 14) { const r = jari(x, y); return { titik: r.at(jarak, new T.Vector3()), besar: 0.32 }; }
 export const getar = () => boom.getar(); // guncangan kamera, 0 = diam
 const PEARL = RGB([255, 244, 206]);
 export function stepFx(dt) {
   boom.langkah(dt);
+  api.langkah(dt, glow);
   sweeps = sweeps.filter((w) => {
     w.x += 72 * dt;
     while (w.last < w.x) {
@@ -959,6 +966,7 @@ export const clearFx = () => {
   shots = [];
   late = [];
   boom.bersih();
+  api.bersih();
 };
 
 // tanda petak: menyala saat memilih kartu, dan satu bingkai untuk petak yang disorot

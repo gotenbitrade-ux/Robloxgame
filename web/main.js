@@ -151,6 +151,7 @@ function terapkan(s) {
   s.events.forEach(kejadian);
   tampilkan();
 }
+const titikBara = () => { const k = $("bara").getBoundingClientRect(); return P.titikLayar(k.left, k.top + k.height / 2); };
 function kejadian(e) {
   const p = e.lane ? titik(at(e.lane, e.x), 0, 2.4, 0) : V([0, 0, 0]), u = e.lane && isiPetak(e.lane, e.x);
   switch (e.t) {
@@ -165,7 +166,7 @@ function kejadian(e) {
     case "ledak": P.sparks("ledak", p); break;
     case "bara":
       if (u) P.play(u.a, "aksi");
-      P.sparks("bara", titik(p, 0, 3, 0), 0.4);
+      P.nanti(0.4, () => P.bara(titik(p, 0, 3.4, 0), titikBara));
       P.nanti(0.4, () => angka.push({ p: titik(p, 0, 4, 0), isi: "+" + e.n, t: 0 }));
       break;
     case "mati":
@@ -454,7 +455,7 @@ function gerakkan(g) {
   }
   if (g == "aksi") {
     if (k == "Meriam") { const s = V(m).add(V([0, 1, 0])); P.shoot(s, titik(s, 15, -3, 0)); P.sparks("moncong", s); }
-    else if (k == "Tungku") P.sparks("bara", V([0, 6, 0]), 0.4);
+    else if (k == "Tungku") P.nanti(0.4, () => P.bara(V([0, 5.6, 0])));
     else if (k == "Landak") { P.sparks("ranjau", V([0, 3, 0]), 0.27); galeri.hilang = 0.28; }
     else if (k == "KembangApi") { P.sparks("ledak", V([0, 3.5, 0]), 0.88); galeri.hilang = 0.88; }
     else if (k == "Terompet") { P.sparks("tiup", V(m).add(V([0, 1, 0]))); P.sapu(0, 4, 34); a.base = "habis"; }

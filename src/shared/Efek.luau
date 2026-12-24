@@ -72,10 +72,10 @@ local RECIPES: { [string]: () -> { Grain } } = {
 		spray(add, 6, 10, 14, { TOSKA, KREM }, 0.65, 0.6, 42) -- cipratan air
 		return list
 	end,
+	-- bunga api kecil dari bara, melayang naik lalu padam
 	bara = function()
 		local list, add = maker()
-		add({ from = 2, to = 6.5, life = 0.3, color = EMAS, fade = 0.7 })
-		spray(add, 14, 7, 18, { EMAS, KREM, KORAL }, 0.8, 0.85, 22)
+		spray(add, 18, 5, 13, { { 255, 150, 40 }, { 255, 96, 24 }, { 255, 205, 110 } }, 0.32, 1, 12)
 		return list
 	end,
 	mati = function()

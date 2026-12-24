@@ -6,7 +6,9 @@ const MAKS = 320;
 const acak = (a, b) => a + Math.random() * (b - a);
 
 // tekstur asap: derau berlapis yang tersambung di tepinya
-function derau() {
+let simpan = null;
+export function derau() {
+  if (simpan) return simpan;
   const z = 256, c = document.createElement("canvas");
   c.width = c.height = z;
   const g = c.getContext("2d"), d = g.createImageData(z, z);
@@ -26,7 +28,7 @@ function derau() {
   g.putImageData(d, 0, 0);
   const t = new T.CanvasTexture(c);
   t.wrapS = t.wrapT = T.RepeatWrapping;
-  return t;
+  return (simpan = t);
 }
 
 export function buatLedakan(S, cam) {
@@ -80,6 +82,7 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
 
   const lampu = new T.PointLight(0xff9a48, 0, 70, 1.6);
   S.add(lampu);
+  const ABU = new T.Color(0.1, 0.1, 0.1);
   let isi = [], puing = [], terang = 0, getar = 0;
   const sr = (c) => new T.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, T.SRGBColorSpace);
   // satu gumpalan: diam sebentar di udara karena hambatan (seret), lalu terangkat panas (naik)
@@ -121,6 +124,13 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     getar = Math.max(getar, b / 14);
   }
 
+  // bunga api kecil yang melayang naik dari bara
+  function percik(p, n = 14, kuat = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = acak(0, 6.28), v = acak(0.6, 3.4) * kuat;
+      tambah({ jenis: 1, p: p.clone().add(new T.Vector3(acak(-0.4, 0.4), acak(-0.2, 0.3), acak(-0.4, 0.4))), v: new T.Vector3(Math.cos(a) * v, acak(2, 8) * kuat, Math.sin(a) * v), dari: acak(0.05, 0.11), ke: 0.02, umur: acak(0.5, 1.3), panas: acak(0.8, 1.3), seret: 1.8, naik: 2.2, c: ABU, panjang: 0.03 });
+    }
+  }
   const mata = new T.Vector3();
   function langkah(dt) {
     terang *= Math.exp(-7 * dt); lampu.intensity = terang > 0.05 ? terang * 170 * acak(0.85, 1.1) : 0;
@@ -154,5 +164,5 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     for (const a of [aP, aA, aB, aC, aV]) a.needsUpdate = true;
   }
   const bersih = () => { isi = []; puing = []; terang = getar = 0; for (const x of noda) { x.sisa = 0; x.m.visible = false; } };
-  return { meledak, langkah, bersih, getar: () => getar };
+  return { meledak, percik, langkah, bersih, getar: () => getar };
 }

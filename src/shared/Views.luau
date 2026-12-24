@@ -98,6 +98,39 @@ local function solve(p: Puppet, base: CFrame, pose: any)
 	end
 end
 
+-- lidah api dan bunga api kecil dengan partikel bawaan Roblox
+function Views.flame(parent: BasePart, scale: number)
+	local fire = Instance.new("ParticleEmitter")
+	fire.Name = "Api"
+	fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+	fire.Color = ColorSequence.new(Color3.fromRGB(255, 200, 110), Color3.fromRGB(230, 70, 15))
+	fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.3 * scale), NumberSequenceKeypoint.new(1, 0.2 * scale) })
+	fire.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.2, 0.05), NumberSequenceKeypoint.new(1, 1) })
+	fire.Lifetime = NumberRange.new(0.3, 0.55)
+	fire.Rate = 16
+	fire.Speed = NumberRange.new(2.2 * scale, 3.4 * scale)
+	fire.SpreadAngle = Vector2.new(10, 10)
+	fire.Rotation = NumberRange.new(-15, 15)
+	fire.LightEmission = 0.8
+	fire.LightInfluence = 0
+	fire.Brightness = 2
+	fire.LockedToPart = true
+	fire.Parent = parent
+	local spark = Instance.new("ParticleEmitter")
+	spark.Name = "BungaApi"
+	spark.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	spark.Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 80, 20))
+	spark.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2 * scale), NumberSequenceKeypoint.new(1, 0) })
+	spark.Lifetime = NumberRange.new(0.5, 1)
+	spark.Rate = 4
+	spark.Speed = NumberRange.new(2 * scale, 5 * scale)
+	spark.SpreadAngle = Vector2.new(25, 25)
+	spark.LightEmission = 1
+	spark.LightInfluence = 0
+	spark.Brightness = 3
+	spark.Parent = parent
+end
+
 local function buildRig(m: Model, root: Part, kind: string)
 	local rig = Rigs.LIST[kind]
 	local p: Puppet = { yaw = CFrame.Angles(0, rig.yaw, 0), height = rig.height, joints = {}, pieces = {}, parts = { root }, frames = {} }
@@ -154,6 +187,12 @@ local function buildRig(m: Model, root: Part, kind: string)
 			light.Range = 9
 			light.Brightness = 0.6
 			light.Parent = b
+		end
+		if kind == "Tungku" and d.light then
+			-- isi lentera: bongkahan bara berkerak dengan lidah api di atasnya
+			b.Material = Enum.Material.CrackedLava
+			b.Color = Color3.fromRGB(255, 120, 40)
+			Views.flame(b, 1)
 		end
 		table.insert(p.pieces, {
 			joint = d.joint, part = b, light = light, size = if scales[d.joint] then size else nil,

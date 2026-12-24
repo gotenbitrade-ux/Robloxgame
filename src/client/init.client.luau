@@ -901,6 +901,23 @@ local function storm(now: number)
 	TweenService:Create(flash, TweenInfo.new(0.5), { Brightness = 0 }):Play()
 end
 
+-- bongkahan Bara melompat keluar dari lentera, melayang sebentar, lalu habis terbakar
+local function ember(pos: Vector3)
+	sparks("bara", pos)
+	local p = orb(pos, 0.6, Color3.fromRGB(255, 120, 40))
+	p.Material = Enum.Material.CrackedLava
+	Views.flame(p, 0.8)
+	TweenService:Create(p, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = pos + Vector3.new(0, 3.4, 0), Size = Vector3.one * 1.4,
+	}):Play()
+	task.delay(1, function()
+		TweenService:Create(p, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = pos + Vector3.new(0, 5, 0), Size = Vector3.one * 0.1,
+		}):Play()
+	end)
+	Debris:AddItem(p, 1.5)
+end
+
 local function playEvent(e: any)
 	local pos = if e.lane then Views.at(e.lane, e.x) + Vector3.new(0, 2.4, 0) else Vector3.zero
 	if e.t == "tembak" then
@@ -925,7 +942,7 @@ local function playEvent(e: any)
 		end
 		task.delay(0.4, function()
 			float(pos + Vector3.new(0, 4, 0), "+" .. e.n)
-			sparks("bara", pos + Vector3.new(0, 3, 0))
+			ember(pos + Vector3.new(0, 3.4, 0))
 		end)
 	elseif e.t == "mati" then
 		-- karakter beranimasi roboh dulu, baru menghilang di dalam kabut
