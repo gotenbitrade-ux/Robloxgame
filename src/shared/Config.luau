@@ -48,18 +48,12 @@ Config.ENEMIES = {
 	Gurita = { name = "Gurita Kelam", hp = 2600, speed = 0.13, attack = 70, core = 60, reward = 120, summonEvery = 9 },
 }
 
--- gap = jeda antar kemunculan (detik)
+-- Satu sesi = tiga gelombang (sekitar 4 menit): pemanasan, campuran, lalu puncak dengan bos.
+-- Jumlah gelombang mengikuti panjang daftar ini. gap = jeda antar kemunculan (detik)
 Config.WAVES = {
-	{ gap = 5.0, Ubur = 4 },
-	{ gap = 4.0, Ubur = 7 },
-	{ gap = 3.5, Ubur = 8, Belut = 3 },
-	{ gap = 3.0, Ubur = 9, Kepiting = 4 },
-	{ gap = 2.5, Ubur = 11, Belut = 7, Kepiting = 5 },
-	{ gap = 2.0, Ubur = 13, Belut = 8, Kepiting = 10 },
-	{ gap = 1.6, Ubur = 18, Belut = 12, Kepiting = 14 },
-	{ gap = 1.3, Ubur = 22, Belut = 15, Kepiting = 20 },
-	{ gap = 1.1, Ubur = 28, Belut = 20, Kepiting = 27 },
-	{ gap = 1.0, Ubur = 30, Belut = 22, Kepiting = 30, Gurita = 3 },
+	{ gap = 4.5, Ubur = 7 },
+	{ gap = 3.0, Ubur = 12, Belut = 5, Kepiting = 4 },
+	{ gap = 2.0, Ubur = 18, Belut = 10, Kepiting = 10, Gurita = 1 },
 }
 
 return Config

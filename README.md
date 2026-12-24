@@ -1,6 +1,6 @@
 # Mercusuar Terakhir
 
-Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pemain), dari satu sumber kode. Jaga mercusuar dari makhluk kabut selama 10 gelombang.
+Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pemain), dari satu sumber kode. Jaga mercusuar dari makhluk kabut selama 3 gelombang per sesi (sekitar 4 menit).
 
 | Penjaga | Bara | Fungsi |
 | --- | --- | --- |

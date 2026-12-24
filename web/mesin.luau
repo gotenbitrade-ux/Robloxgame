@@ -93,7 +93,7 @@ function Mesin.daftar(): string
 	for kind, d in Config.ENEMIES do
 		table.insert(foes, { kind = kind, name = d.name })
 	end
-	return text({ penjaga = list, musuh = foes })
+	return text({ penjaga = list, musuh = foes, gelombang = #Config.WAVES })
 end
 
 return Mesin

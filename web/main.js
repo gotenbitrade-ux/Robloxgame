@@ -12,7 +12,13 @@ const KOTAK = 0.1; // detik per langkah aturan, sama dengan server Roblox
 const simpanan = (() => {
   try { return JSON.parse(localStorage.getItem("mercusuar")) || {}; } catch { return {}; }
 })();
-simpanan.rekor ||= {}; // gelombang terjauh per map; 11 = menang
+const MENANG = 99;
+simpanan.rekor ||= {}; // gelombang terjauh per map; MENANG = pernah menang
+if (!simpanan.v) {
+  // rekor dari masa 10 gelombang: kemenangan dipertahankan, angka gelombang lama tidak sebanding lagi
+  for (const k in simpanan.rekor) { if (simpanan.rekor[k] > 10) simpanan.rekor[k] = MENANG; else delete simpanan.rekor[k]; }
+  simpanan.v = 2;
+}
 const simpan = () => { try { localStorage.setItem("mercusuar", JSON.stringify(simpanan)); } catch {} };
 
 /* ---------- keadaan ---------- */
@@ -401,8 +407,8 @@ function keMenu() {
 }
 function gambarMenu() {
   const r = simpanan.rekor[G.map] || 0;
-  $("rekor").textContent = r > 10 ? "Map ini sudah kamu menangkan" : r ? `Rekor di map ini: gelombang ${r}` : "Jaga lampunya sampai gelombang ke-10";
-  $("peta").innerHTML = G.D.order.map((k) => `<button id="p-${k}" data-k="${k}" aria-pressed="${k == G.map}">${G.D.maps[k].name}${(simpanan.rekor[k] || 0) > 10 ? " ★" : ""}</button>`).join("");
+  $("rekor").textContent = r == MENANG ? "Map ini sudah kamu menangkan" : r ? `Rekor di map ini: gelombang ${r}` : `Jaga lampunya selama ${daftar.gelombang} gelombang`;
+  $("peta").innerHTML = G.D.order.map((k) => `<button id="p-${k}" data-k="${k}" aria-pressed="${k == G.map}">${G.D.maps[k].name}${simpanan.rekor[k] == MENANG ? " ★" : ""}</button>`).join("");
 }
 async function gantiPeta(id) {
   const nama = G.D.maps[id].name, tulis = (isi) => { $("rekor").textContent = isi; };
@@ -425,7 +431,7 @@ async function gantiPeta(id) {
 }
 const petaBerikut = () => { const o = G.D.order; return o[(o.indexOf(G.map) + 1) % o.length]; };
 function selesai(menang) {
-  const n = menang ? 11 : papan.wave;
+  const n = menang ? MENANG : papan.wave;
   const baru = n > (simpanan.rekor[G.map] || 0);
   if (baru) { simpanan.rekor[G.map] = n; simpan(); }
   const r = ronde;
@@ -436,7 +442,7 @@ function selesai(menang) {
   setTimeout(() => {
     if (r != ronde) return;
     $("akhirJudul").textContent = menang ? "Mercusuar selamat!" : "Lampu mercusuar padam";
-    $("akhirIsi").textContent = menang ? `Sepuluh gelombang tertahan. Sisa kekuatan mercusuar ${papan.core}.` : `Kamu bertahan sampai gelombang ${papan.wave}.${baru ? " Rekor baru!" : ""}`;
+    $("akhirIsi").textContent = menang ? `Semua ${papan.waves} gelombang tertahan. Sisa kekuatan mercusuar ${papan.core}.` : `Kamu bertahan sampai gelombang ${papan.wave}.${baru ? " Rekor baru!" : ""}`;
     $("akhirUtama").textContent = menang ? "Map berikutnya: " + G.D.maps[petaBerikut()].name : "Coba lagi";
     $("akhirUtama").dataset.menang = menang ? 1 : "";
     $("akhirUlang").hidden = !menang;
