@@ -379,17 +379,20 @@ function gambarMenu() {
   $("peta").innerHTML = G.D.order.map((k) => `<button id="p-${k}" data-k="${k}" aria-pressed="${k == G.map}">${G.D.maps[k].name}${(simpanan.rekor[k] || 0) > 10 ? " ★" : ""}</button>`).join("");
 }
 async function gantiPeta(id) {
+  const nama = G.D.maps[id].name, tulis = (isi) => { $("rekor").textContent = isi; };
   $("mulai").disabled = true;
-  $("rekor").textContent = `Memuat ${G.D.maps[id].name}…`;
+  for (const b of $("peta").children) b.setAttribute("aria-pressed", b.dataset.k == id);
+  tulis(`Memuat ${nama}…`);
   try {
-    if (!(await P.pilihPeta(id))) return false; // pemain sudah memilih map lain
+    if (!(await P.pilihPeta(id, (n) => tulis(`Memuat ${nama}… ${n}%`)))) return false; // pemain sudah memilih map lain
     simpanan.map = id; simpan();
     gambarMenu();
     $("mulai").disabled = false;
     return true;
   } catch (e) {
     console.error(e);
-    $("rekor").textContent = "Map gagal dimuat. Periksa internet, lalu coba lagi.";
+    gambarMenu();
+    tulis(`${nama} gagal dimuat. Periksa internet, lalu ketuk lagi.`);
     $("mulai").disabled = false;
     return false;
   }
@@ -540,7 +543,7 @@ $("kartu").addEventListener("click", (e) => {
 
 const tekan = (id, f) => $(id).addEventListener("click", f);
 tekan("mulai", () => mulai().catch(gagal));
-tekan("peta", (e) => { const k = e.target.closest("button")?.dataset.k; if (k && k != G.map) gantiPeta(k); });
+tekan("peta", (e) => { const k = e.target.closest("button")?.dataset.k; if (k) gantiPeta(k); });
 tekan("henti", () => ke("jeda"));
 tekan("lanjut", () => ke("main"));
 tekan("ulang", () => mulai().catch(gagal));
@@ -583,7 +586,7 @@ try {
   await P.muatKarakter("ringan");
   kemajuan(60, "Membangun map…");
   const awal = data.order.includes(simpanan.map) ? simpanan.map : data.order[0];
-  await P.pilihPeta(awal);
+  await P.pilihPeta(awal, (n) => kemajuan(60 + n / 4, `Memuat ${data.maps[awal].name}… ${n}%`));
   kemajuan(85, "Menyalakan mercusuar…");
   terompet = [1, 2, 3, 4, 5].map(() => P.newA("Terompet", "diam"));
   pas();

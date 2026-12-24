@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from "meshoptimizer";
 // Penggambar mutu tinggi: bahan berserat, pantulan langit, air, dan pasca-proses.
 export default (T, R, S, cam) => {
   const N2 = (() => {
@@ -167,39 +168,33 @@ varying vec3 gP,gN;uniform sampler2D gt;float gh(){vec3 w=pow(abs(normalize(gN))
     };
     return m;
   };
-  const unpack = async (j) => {
-    const raw = Uint8Array.from(atob(j.z), (c) => c.charCodeAt(0)),
-      buf = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
+  // membuka berkas mesh .bin buatan alat/web/bangun.mjs
+  const unpack = async (buf) => {
+    await MeshoptDecoder.ready;
+    const len = new DataView(buf).getUint32(0, true),
+      head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))),
+      raw = new Uint8Array(await new Response(new Blob([new Uint8Array(buf, 4 + len)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    const lin = new Float32Array(256).map((_, i) => Math.pow(i / 255, 2.2));
     let o = 0;
-    const al = () => (o = (o + 3) & ~3);
-    return j.head.map((h) => {
-      const g = new T.BufferGeometry(),
-        n = h.n,
-        [lx, ly, lz] = h.lo,
-        [sx, sy, sz] = h.sz;
-      al();
-      const p = new Uint16Array(buf, o, n * 3);
-      o += n * 6;
-      al();
-      const nm = new Int8Array(buf, o, n * 3);
-      o += n * 3;
-      al();
-      const c = new Uint8Array(buf, o, n * 3);
-      o += n * 3;
-      al();
-      const ix = h.u ? new Uint32Array(buf, o, h.f * 3) : new Uint16Array(buf, o, h.f * 3);
-      o += h.f * (h.u ? 12 : 6);
-      const v = new Float32Array(n * 3),
-        k = [sx / 65535, sy / 65535, sz / 65535],
-        q = [sx / 2, sy / 2, sz / 2];
-      for (let i = 0; i < n * 3; i++) v[i] = p[i] * k[i % 3] - q[i % 3];
-      const lin = new Float32Array(n * 3);
-      for (let i = 0; i < n * 3; i++) lin[i] = Math.pow(c[i] / 255, 2.2);
+    return head.map((h) => {
+      const n = h.n, take = (size) => raw.subarray(o, (o += size)), dec = (stride, size) => {
+        const t = new Uint8Array(n * stride);
+        MeshoptDecoder.decodeVertexBuffer(t, n, stride, take(size));
+        return t.buffer;
+      };
+      const p = new Uint16Array(dec(8, h.b[0])), nm = new Int8Array(dec(4, h.b[1])), c = new Uint8Array(dec(4, h.b[2])), ix = new Uint32Array(h.f * 3);
+      MeshoptDecoder.decodeIndexBuffer(new Uint8Array(ix.buffer), h.f * 3, 4, take(h.b[3]));
+      const v = new Float32Array(n * 3), nor = new Int8Array(n * 3), col = new Float32Array(n * 3), g = new T.BufferGeometry();
+      for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) {
+        v[i * 3 + a] = (p[i * 4 + a] / 65535 - 0.5) * h.sz[a];
+        nor[i * 3 + a] = nm[i * 4 + a];
+        col[i * 3 + a] = lin[c[i * 4 + a]];
+      }
       g.setAttribute("position", new T.BufferAttribute(v, 3));
-      g.setAttribute("normal", new T.BufferAttribute(nm, 3, true));
-      g.setAttribute("color", new T.BufferAttribute(lin, 3));
-      g.setIndex(new T.BufferAttribute(ix, 1));
-      return { ...h, geo: g, at: [lx + q[0], ly + q[1], lz + q[2]] };
+      g.setAttribute("normal", new T.BufferAttribute(nor, 3, true));
+      g.setAttribute("color", new T.BufferAttribute(col, 3));
+      g.setIndex(new T.BufferAttribute(n > 65535 ? ix : new Uint16Array(ix), 1));
+      return { ...h, geo: g, at: h.lo.map((x, a) => x + h.sz[a] / 2) };
     });
   };
   const matOf = (h) => {

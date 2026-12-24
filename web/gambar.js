@@ -121,7 +121,7 @@ function prep(k, CH, mutu) {
 }
 export async function muatKarakter(mutu) {
   if (rigs[mutu].Ubur) return;
-  const CH = await HQ.unpack(await ambil(mutu == "detail" ? "hd-karakter.json" : "hd-karakter-ringan.json"));
+  const CH = await ambil(mutu == "detail" ? "hd-karakter.bin" : "hd-karakter-ringan.bin");
   for (const k in G.D.rigs) prep(k, CH, mutu);
 }
 const I = new T.Matrix4(),
@@ -738,22 +738,58 @@ function storm(dt) {
   S.add(bolt);
 }
 // peta diambil saat dibutuhkan; hanya satu peta yang disimpan di memori kartu grafis
-export async function ambil(file) {
-  const r = await fetch(new URL(file, import.meta.url)); // sefolder dengan main.js
-  if (!r.ok) throw new Error(file + " " + r.status);
-  return r.json();
-}
-let mau = null;
-export async function pilihPeta(id) {
-  mau = id;
-  if (G.map == id) return true;
-  const M = G.D.maps[id],
-    [isi, mesh] = await Promise.all([ambil("map-" + id.toLowerCase() + ".json"), ambil("hd-" + id.toLowerCase() + ".json")]),
-    hi = await HQ.unpack(mesh);
-  if (mau != id) {
-    hi.forEach((m) => m.geo.dispose());
-    return false;
+// Unduhan yang macet 10 detik diputus lalu dicoba lagi (3 kali), dan bisa dibatalkan lewat `batal`.
+export async function ambil(file, { batal, maju } = {}) {
+  for (let coba = 1; ; coba++) {
+    const putus = new AbortController(), ikut = () => putus.abort();
+    batal?.addEventListener("abort", ikut);
+    let jam;
+    const denyut = () => { clearTimeout(jam); jam = setTimeout(ikut, 10000); };
+    try {
+      if (batal?.aborted) throw new Error("dibatalkan");
+      denyut();
+      const r = await fetch(new URL(file, import.meta.url), { signal: putus.signal, cache: coba > 1 ? "reload" : "default" }); // sefolder dengan main.js
+      if (!r.ok) throw new Error(file + " " + r.status);
+      const isi = [], baca = r.body.getReader();
+      let n = 0;
+      for (;;) {
+        denyut();
+        const { done, value } = await baca.read();
+        if (done) break;
+        isi.push(value);
+        maju?.((n += value.length));
+      }
+      const b = await new Blob(isi).arrayBuffer();
+      return file.endsWith(".json") ? JSON.parse(new TextDecoder().decode(b)) : await HQ.unpack(b);
+    } catch (e) {
+      if (batal?.aborted || coba == 3) throw e;
+      console.warn("Unduhan diulang:", file, e);
+      await new Promise((f) => setTimeout(f, 600 * coba));
+    } finally {
+      clearTimeout(jam);
+      batal?.removeEventListener("abort", ikut);
+    }
   }
+}
+// hanya satu map yang diunduh pada satu waktu; memilih map lain membatalkan unduhan sebelumnya
+let unduhan = null;
+export async function pilihPeta(id, maju) {
+  unduhan?.abort();
+  unduhan = null;
+  if (G.map == id) return true;
+  const ini = (unduhan = new AbortController()), M = G.D.maps[id], nama = id.toLowerCase();
+  let isi, hi;
+  try {
+    [isi, hi] = await Promise.all([
+      ambil("map-" + nama + ".json", { batal: ini.signal }),
+      ambil("hd-" + nama + ".bin", { batal: ini.signal, maju: (n) => maju?.(Math.min(99, Math.round((n / G.D.ukuran[id]) * 100))) }),
+    ]);
+  } catch (e) {
+    if (ini.signal.aborted) return false;
+    throw e;
+  }
+  if (ini.signal.aborted) { hi.forEach((m) => m.geo.dispose()); return false; }
+  unduhan = null;
   for (const m of (G.map && G.D.maps[G.map].hi) || []) m.geo.dispose();
   if (G.map) G.D.maps[G.map].hi = null;
   Object.assign(M, isi, { hi });

@@ -1,6 +1,7 @@
 -- Mengambil bentuk, gerakan, efek, kamera, dan peta dari kode game untuk versi web.
 -- Dipanggil oleh bangun.mjs dari folder utama repo: lune run alat/web/ambil.luau <folder keluaran>
 local process = require("@lune/process")
+math.randomseed(1) -- hasil selalu sama, jadi versi web hanya berubah bila game berubah
 local fs, serde = require("@lune/fs"), require("@lune/serde")
 local roblox, luau = require("@lune/roblox"), require("@lune/luau")
 local S, OUT = "src/shared/", process.args[1] .. "/"

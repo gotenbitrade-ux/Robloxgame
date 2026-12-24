@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
-import { MeshoptSimplifier } from "meshoptimizer";
+import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { rules } from "./aturan.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,7 +24,7 @@ execFileSync(process.env.LUNE || "lune", ["run", "alat/web/ambil.luau", out], { 
 // 2. aturan permainan: lihat aturan.mjs
 
 // 3. mesh detail: GLB (untuk Roblox) -> berkas ringkas untuk web
-await MeshoptSimplifier.ready;
+await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready]);
 MeshoptSimplifier.useExperimentalFeatures = true;
 const entries = {};
 for (const [, name, body] of read("src/shared/MeshData.luau").matchAll(/^(\w+) = \[\[\n([\s\S]*?)\]\]/gm)) {
@@ -54,12 +54,6 @@ function glb(file) {
 function pack(name, file, ratio = 1) {
   const meshes = glb(path.join(root, "mesh", name + ".glb"));
   const head = [], chunks = [];
-  let size = 0;
-  const add = (a) => {
-    const pad = -size & 3;
-    chunks.push(Buffer.alloc(pad), Buffer.from(a.buffer, a.byteOffset, a.byteLength));
-    size += pad + a.byteLength;
-  };
   for (const e of entries[name]) {
     const s = meshes.get(e.id);
     if (!s) throw new Error(`Mesh ${e.id} tidak ada di ${name}.glb; pahat ulang (lihat README)`);
@@ -68,30 +62,41 @@ function pack(name, file, ratio = 1) {
       const goal = Math.max(300, Math.floor((index.length * ratio) / 3)) * 3;
       index = MeshoptSimplifier.simplifyWithAttributes(index, s.v, 3, s.n, 3, [0.4, 0.4, 0.4], null, goal, 0.03)[0];
     }
-    const map = new Int32Array(old).fill(-1), keep = [];
-    index = index.map((k) => (map[k] < 0 ? ((map[k] = keep.length), keep.push(k), map[k]) : map[k]));
-    const n = keep.length, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    // urutkan ulang supaya mudah dimampatkan dan cepat digambar
+    const [map, n] = MeshoptEncoder.reorderMesh(index, true, true);
+    const keep = new Uint32Array(n);
+    for (let k = 0; k < old; k++) if (map[k] !== 0xffffffff) keep[map[k]] = k;
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (const k of keep) for (let a = 0; a < 3; a++) (lo[a] = Math.min(lo[a], s.v[k * 3 + a])), (hi[a] = Math.max(hi[a], s.v[k * 3 + a]));
     const sz = hi.map((x, a) => Math.max(x - lo[a], 1e-6));
-    const pos = new Uint16Array(n * 3), nor = new Int8Array(n * 3), col = new Uint8Array(n * 3);
+    const pos = new Uint16Array(n * 4), nor = new Int8Array(n * 4), col = new Uint8Array(n * 4);
     keep.forEach((k, i) => {
       for (let a = 0; a < 3; a++) {
-        pos[i * 3 + a] = Math.round(((s.v[k * 3 + a] - lo[a]) / sz[a]) * 65535);
-        nor[i * 3 + a] = Math.round(s.n[k * 3 + a] * 127);
-        col[i * 3 + a] = Math.round(Math.pow(s.c[k * 4 + a] / 65535, 1 / 2.2) * 255);
+        pos[i * 4 + a] = Math.round(((s.v[k * 3 + a] - lo[a]) / sz[a]) * 65535);
+        nor[i * 4 + a] = Math.round(s.n[k * 3 + a] * 127);
+        col[i * 4 + a] = Math.round(Math.pow(s.c[k * 4 + a] / 65535, 1 / 2.2) * 255);
       }
     });
-    const big = n > 65535;
-    add(pos), add(nor), add(col), add(big ? index : new Uint16Array(index));
+    const bytes = (a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    const parts = [MeshoptEncoder.encodeVertexBuffer(bytes(pos), n, 8), MeshoptEncoder.encodeVertexBuffer(bytes(nor), n, 4),
+      MeshoptEncoder.encodeVertexBuffer(bytes(col), n, 4), MeshoptEncoder.encodeIndexBuffer(bytes(index), index.length, 4)];
+    chunks.push(...parts);
     const r = (x) => +x.toFixed(4);
-    head.push({ ...e, n, f: index.length / 3, lo: lo.map(r), sz: sz.map(r), u: big ? 1 : 0 });
+    head.push({ ...e, n, f: index.length / 3, lo: lo.map(r), sz: sz.map(r), b: parts.map((p) => p.length) });
   }
-  const z = zlib.deflateSync(Buffer.concat(chunks), { level: 9 }).toString("base64");
-  fs.writeFileSync(path.join(out, file), JSON.stringify({ head, z }));
-  console.log(file, head.reduce((a, h) => a + h.f, 0), "segitiga", (z.length / 1e6).toFixed(1), "MB");
+  // isi berkas: panjang daftar (4 bita), daftar bagian (JSON), lalu bentuk yang dimampatkan
+  const list = Buffer.from(JSON.stringify(head)), length = Buffer.alloc(4);
+  length.writeUInt32LE(list.length);
+  const data = Buffer.concat([length, list, zlib.deflateSync(Buffer.concat(chunks), { level: 9 })]);
+  fs.writeFileSync(path.join(out, file), data);
+  console.log(file, head.reduce((a, h) => a + h.f, 0), "segitiga", (data.length / 1e6).toFixed(2), "MB");
 }
-for (const name of Object.keys(entries)) pack(name, `hd-${name.toLowerCase()}.json`);
-pack("karakter", "hd-karakter-ringan.json", 0.22);
+for (const name of Object.keys(entries)) pack(name, `hd-${name.toLowerCase()}.bin`);
+pack("karakter", "hd-karakter-ringan.bin", 0.22);
+// ukuran berkas map, untuk menampilkan persen unduhan
+const data = JSON.parse(fs.readFileSync(path.join(out, "data.json"), "utf8"));
+data.ukuran = Object.fromEntries(data.order.map((id) => [id, fs.statSync(path.join(out, `hd-${id.toLowerCase()}.bin`)).size]));
+fs.writeFileSync(path.join(out, "data.json"), JSON.stringify(data));
 
 // 4. halaman dan kode
 await build({
