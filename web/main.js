@@ -117,20 +117,26 @@ function sesuaikan(u, hp, siap, sakit) {
 }
 function terapkan(s) {
   papan = s;
+  hilang.clear();
   const ada = new Set(), meledak = new Set(), mati = new Set();
   for (const e of s.events) { if (e.t == "ranjau") meledak.add(e.id); if (e.t == "mati") mati.add(e.id); }
   for (const [id, k, jalur, petak, level, hp, siap] of s.units) {
     ada.add(id);
     let u = penjaga.get(id);
-    if (!u) penjaga.set(id, (u = { k, a: P.newA(k), pos: at(jalur, petak), petak: kunci(jalur, petak), hp, level, gigit: -9 }));
+    if (!u) penjaga.set(id, (u = { k, a: P.newA(k), pos: at(jalur, petak), petak: kunci(jalur, petak), hp, level, gigit: -9, rusak: 0 }));
     if (level > u.level) { u.level = level; P.play(u.a, "aksi"); P.sparks("bara", titik(u.pos, 0, 4, 0)); }
     const sakit = hp < u.hp && G.time - u.gigit > 0.5;
     sesuaikan(u, hp, siap, sakit);
-    if (sakit) { u.gigit = G.time; if (k == "Jangkar") P.sparks("serpih", titik(u.pos, 2.2, 2.5, 0)); }
+    if (sakit) {
+      u.gigit = G.time;
+      // tiap gigitan mengambil sepotong batu; lewat separuh nyawa batunya retak besar
+      if (k == "Jangkar") P.gigit(titik(u.pos, 1.9, 2 + Math.random() * 2.6, Math.random() * 1.6 - 0.8), hp <= 50 && u.hp > 50 ? 2.4 : 1);
+    }
     u.hp = hp;
   }
   for (const [id, u] of penjaga) if (!ada.has(id)) {
     penjaga.delete(id);
+    if (u.k == "Jangkar") hilang.set(u.petak, u);
     if (meledak.has(id)) { P.play(u.a, "aksi"); pergi.push({ k: u.k, a: u.a, pos: u.pos, sisa: 0.28 }); }
   }
   s.horns.forEach((siap, i) => P.setBase(terompet[i], siap ? "diam" : "habis"));
@@ -151,6 +157,7 @@ function terapkan(s) {
   s.events.forEach(kejadian);
   tampilkan();
 }
+const hilang = new Map(); // Batu Kantuk yang baru saja lenyap, supaya runtuh sebagai batu
 const titikBara = () => { const k = $("bara").getBoundingClientRect(); return P.titikLayar(k.left, k.top + k.height / 2); };
 function kejadian(e) {
   const p = e.lane ? titik(at(e.lane, e.x), 0, 2.4, 0) : V([0, 0, 0]), u = e.lane && isiPetak(e.lane, e.x);
@@ -182,7 +189,7 @@ function kejadian(e) {
       P.sapu(p.z, -6, 77);
       pesan(`Terompet Kabut menyelamatkan jalur ${e.lane}!`);
       break;
-    case "hancur": P.sparks("hancur", p); break;
+    case "hancur": hilang.has(kunci(e.lane, e.x)) ? P.runtuh(at(e.lane, e.x)) : P.sparks("hancur", p); break;
     case "kena": P.gema(V([-9, 6, p.z]), 22, [242, 230, 206]); pesan("Mercusuar diserang!", true); break;
     case "gelombang": seru(e.n == papan.waves ? "Gelombang terakhir!" : "Gelombang " + e.n); break;
     case "menang": selesai(true); break;
@@ -285,7 +292,7 @@ function bingkai(dt, asli) {
   terdepan = null;
   if (G.papan) {
     if (layar != "menu") {
-      for (const u of penjaga.values()) { P.draw(u.k, letak(u.pos), P.step(u.a, dt)); if (u.level > 1) P.cincin(u.pos, u.level); }
+      for (const u of penjaga.values()) { u.rusak += ((100 - u.hp) / 100 - u.rusak) * (1 - Math.exp(-14 * dt)); P.draw(u.k, letak(u.pos), P.step(u.a, dt), "ringan", u.rusak); if (u.level > 1) P.cincin(u.pos, u.level); }
       for (const e of musuh.values()) {
         e.pos.lerp(e.tuju, 1 - Math.exp(-9 * dt));
         e.kaget = Math.max(e.kaget - dt * 6, 0);
@@ -426,9 +433,10 @@ function selesai(menang) {
 /* ---------- galeri karakter ---------- */
 const GERAK = { diam: "Diam", aksi: "Aksi", muncul: "Muncul", serang: "Menyerang", mati: "Roboh", bangun: "Bangun", siap: "Siap", lelah: "Retak", habis: "Terpakai" };
 const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup" };
-const galeri = { k: "Tungku", a: null, hilang: null, tunggu: 0 };
+const galeri = { rusak: 0, tuju: 0, k: "Tungku", a: null, hilang: null, tunggu: 0 };
 function namaKarakter(k) { return [...daftar.penjaga, ...daftar.musuh].find((x) => x.kind == k)?.name || "Terompet Kabut"; }
 function pilihKarakter(k) {
+  galeri.rusak = galeri.tuju = 0;
   galeri.k = k; galeri.a = P.newA(k); galeri.hilang = null; galeri.tunggu = 0;
   P.clearFx();
   kam.nama = "galeri"; kam.putar = !reda; kam.zoom = 1; kam.pitch = 16; kam.yaw = k == "Meriam" || k == "Terompet" ? 32 : musuhKah(k) ? -46 : 12;
@@ -461,8 +469,10 @@ function gerakkan(g) {
     else if (k == "Landak") { P.sparks("ranjau", V([0, 3, 0]), 0.27); galeri.hilang = 0.28; }
     else if (k == "KembangApi") { P.sparks("ledak", V([0, 3.5, 0]), 0.88); galeri.hilang = 0.88; }
     else if (k == "Terompet") { P.sparks("tiup", V(m).add(V([0, 1, 0]))); P.sapu(0, 4, 34); a.base = "habis"; }
-    else if (k == "Jangkar") P.sparks("serpih", V([2.4, 3.5, 1]));
+    else if (k == "Jangkar") { const besar = galeri.tuju < 0.5 && galeri.tuju + 0.13 >= 0.5; galeri.tuju = Math.min(0.95, galeri.tuju + 0.13); if (galeri.tuju >= 0.5) a.base = "lelah"; P.gigit(V([1.9, 2.6 + Math.random() * 2.4, 0.4]), besar ? 2.4 : 1); }
   }
+  if (k == "Jangkar" && g == "lelah" && galeri.tuju < 0.6) { galeri.tuju = 0.6; P.gigit(V([1.6, 3.6, 0.6]), 2.4); }
+  if (k == "Jangkar" && (g == "diam" || g == "muncul")) galeri.tuju = galeri.rusak = 0;
   if (g == "mati") { P.sparks("mati", V([0, 3, 0]), 0.5); galeri.hilang = 1; }
   gambarGaleri();
 }
@@ -471,7 +481,8 @@ function galeriBingkai(dt) {
     if ((galeri.tunggu += dt) > 1.1) { galeri.a = P.newA(galeri.k); galeri.hilang = null; galeri.tunggu = 0; gambarGaleri(); }
     return;
   }
-  P.draw(galeri.k, P.letak(0, 1, 0), P.step(galeri.a, dt), P.rigs.detail[galeri.k] ? "detail" : "ringan");
+  galeri.rusak += (galeri.tuju - galeri.rusak) * (1 - Math.exp(-14 * dt));
+  P.draw(galeri.k, P.letak(0, 1, 0), P.step(galeri.a, dt), P.rigs.detail[galeri.k] ? "detail" : "ringan", galeri.rusak);
 }
 
 /* ---------- jari, tetikus, papan ketik ---------- */

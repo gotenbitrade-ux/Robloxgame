@@ -514,7 +514,8 @@ local function ghost(model: Model)
 	end
 end
 
-local biteChips: (Vector3) -> () -- diisi di bagian efek
+local biteChips: (Vector3, number) -> () -- diisi di bagian efek; kuat 1 = digigit, 2.4 = retak besar
+local fallen: { [number]: boolean } = {} -- petak Batu Kantuk yang baru saja lenyap, supaya runtuh sebagai batu
 
 local function syncUnits(list: { any }, popped: { [number]: boolean })
 	local seen: { [number]: boolean } = {}
@@ -544,17 +545,20 @@ local function syncUnits(list: { any }, popped: { [number]: boolean })
 			unitAt[view.cell] = view
 		end
 		local hurt = hp < view.hp
+		local broke = hp <= 50 and view.hp > 50
 		view.hp = hp
 		if view.anim then
 			Anim.syncUnit(view.anim, hp, armed, hurt)
 			if hurt and kind == "Jangkar" then
-				biteChips(view.base.Position + Vector3.new(2.2, 2.5, 0))
+				biteChips(view.base.Position + Vector3.new(1.9, 2 + math.random() * 2.6, math.random() * 1.6 - 0.8), if broke then 2.4 else 1)
 			end
 		end
 		setBar(view.bar, hp)
 	end
+	table.clear(fallen)
 	for id, view in unitViews do
 		if not seen[id] then
+			fallen[view.cell] = view.anim ~= nil and view.anim.kind == "Jangkar"
 			unitViews[id] = nil
 			if view.anim and popped[id] then
 				view.bar.gui.Enabled = false
@@ -806,8 +810,55 @@ local function impact(pos: Vector3)
 	sparks("kena", pos)
 end
 
-biteChips = function(pos)
-	sparks("serpih", pos)
+-- pecahan batu sungguhan: terpental, memantul di papan, lalu menghilang
+local ROCKS = { Color3.fromRGB(127, 118, 132), Color3.fromRGB(104, 96, 112), Color3.fromRGB(146, 134, 140) }
+local function chunks(pos: Vector3, count: number, size: number, spread: number, speed: number)
+	for i = 1, count do
+		local a, z = math.random() * math.pi * 2, size * (0.4 + math.random() * 0.6)
+		local p = Instance.new("Part")
+		p.Size = Vector3.new(z, z * 0.75, z * 0.9)
+		p.Material = Enum.Material.Slate
+		p.Color = ROCKS[i % #ROCKS + 1]
+		p.CFrame = CFrame.new(pos + Vector3.new((math.random() - 0.5) * spread, (math.random() - 0.5) * spread, (math.random() - 0.5) * spread))
+			* CFrame.Angles(a, a * 1.7, a * 2.3)
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Parent = folder
+		p.AssemblyLinearVelocity = Vector3.new(math.cos(a) * speed + speed * 0.3, speed * (1.2 + math.random() * 1.6), math.sin(a) * speed)
+		p.AssemblyAngularVelocity = Vector3.new(a * 4, a * 3, -a * 4)
+		local life = 1.6 + math.random()
+		task.delay(life - 0.35, function()
+			if p.Parent then
+				TweenService:Create(p, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			end
+		end)
+		Debris:AddItem(p, life)
+	end
+end
+
+local function stoneDust(pos: Vector3, count: number, size: number)
+	local p = orb(pos, 0.2, CREAM)
+	p.Transparency = 1
+	Debris:AddItem(p, 1.8)
+	puff(p, count, {
+		Texture = PARTICLES .. "smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(168, 158, 164)), Lifetime = NumberRange.new(0.5, 1.2), Speed = NumberRange.new(1.5, 7),
+		Drag = 5.5, Size = sizes(size * 0.3, size), Transparency = fades(0.4, 0.15), LightInfluence = 0.9,
+	})
+end
+
+biteChips = function(pos, power)
+	stoneDust(pos, math.floor(7 * power), 2 + power * 0.5)
+	chunks(pos, math.floor(5 * power), 0.4 + 0.12 * power, 0.7, 8 + power)
+	if power > 1 then
+		shake = math.max(shake, 0.07 * power)
+	end
+end
+
+-- Batu Kantuk habis dimakan: runtuh menjadi bongkahan dan awan debu
+local function crumble(pos: Vector3)
+	stoneDust(pos, 24, 4.5)
+	chunks(pos, 22, 1.2, 3.4, 7)
+	shake = math.max(shake, 0.25)
 end
 
 type Shot = { part: Part, from: Vector3, goal: Vector3, age: number, time: number, far: number }
@@ -1019,7 +1070,11 @@ local function playEvent(e: any)
 		table.insert(sweeps, { z = pos.Z, x = -6, last = -4 })
 		say("Terompet Kabut menyelamatkan jalur " .. e.lane .. "!", AMBER)
 	elseif e.t == "hancur" then
-		sparks("hancur", pos)
+		if fallen[e.lane * 100 + e.x] then
+			crumble(pos)
+		else
+			sparks("hancur", pos)
+		end
 	elseif e.t == "kena" then
 		burst(Vector3.new(-9, 6, pos.Z), 3, 22, 0.5, CREAM)
 		say("Mercusuar diserang!", CORAL)

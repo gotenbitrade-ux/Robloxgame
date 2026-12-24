@@ -158,6 +158,14 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     for (let i = 0, m = n(14); i < m; i++) { const a = acak(0, 6.28), s = acak(4, 16); tambah({ jenis: 1, p: p.clone(), v: new T.Vector3(-acak(2, 18), Math.abs(Math.cos(a) * s) + 3, Math.sin(a) * s), dari: acak(0.06, 0.12), ke: 0.02, umur: acak(0.25, 0.65), panas: acak(0.9, 1.4), seret: 1.6, jatuh: 40, c: MESIU, panjang: 0.026 }); }
     getar = Math.max(getar, 0.05);
   }
+  // batu digigit (kuat 1), retak besar (2), atau runtuh (4): debu batu, serbuk, dan sedikit percik gigi beradu batu
+  const BATU = new T.Color(0.40, 0.355, 0.37);
+  function debuBatu(p, kuat = 1, lebar = 0.4) {
+    const f = hemat(1), n = (x) => Math.max(1, Math.round(x * f * kuat)), dekat = () => p.clone().add(new T.Vector3(acak(-lebar, lebar), acak(-lebar, lebar), acak(-lebar, lebar)));
+    for (let i = 0, m = n(7); i < m; i++) { const a = acak(0, 6.28), s = acak(1.5, 7); tambah({ p: dekat(), v: new T.Vector3(Math.cos(a) * s + 2, acak(0, 5), Math.sin(a) * s), dari: 0.3, ke: acak(0.9, 1.6) * (1 + kuat * 0.12), umur: acak(0.5, 1.1) * (1 + kuat * 0.08), seret: 5.5, naik: acak(-0.05, 0.12), c: BATU, pekat: 0.6, tunda: acak(0, 0.05) }); }
+    if (kuat < 3) for (let i = 0, m = n(5); i < m; i++) { const a = acak(0, 6.28), s = acak(3, 12); tambah({ jenis: 1, p: p.clone(), v: new T.Vector3(acak(2, 9), Math.abs(Math.cos(a) * s), Math.sin(a) * s), dari: acak(0.04, 0.08), ke: 0.02, umur: acak(0.12, 0.3), panas: acak(0.8, 1.2), seret: 2, jatuh: 40, c: BATU, panjang: 0.02 }); }
+    if (kuat > 1) getar = Math.max(getar, 0.07 * kuat);
+  }
   // bunga api kecil yang melayang naik dari bara
   function percik(p, n = 14, kuat = 1) {
     for (let i = 0; i < n; i++) {
@@ -198,5 +206,5 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     for (const a of [aP, aA, aB, aC, aV]) a.needsUpdate = true;
   }
   const bersih = () => { isi = []; puing = []; terang = getar = 0; for (const x of noda) { x.sisa = 0; x.m.visible = false; } };
-  return { meledak, tembak, ekor, hantam, percik, langkah, bersih, getar: () => getar };
+  return { meledak, debuBatu, tembak, ekor, hantam, percik, langkah, bersih, getar: () => getar };
 }

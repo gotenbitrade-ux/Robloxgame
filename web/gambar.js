@@ -106,6 +106,7 @@ function prep(k, CH, mutu) {
       q.count = 0;
       S.add(q);
       pools["M" + mutu + m.id] = q;
+      if (k == "Jangkar") { q.rusak = new T.InstancedBufferAttribute(new Float32Array(q.instanceMatrix.count), 1); m.geo.setAttribute("rs", q.rusak); }
       const jn = m.j || "badan";
       return {
         joint: jn,
@@ -114,6 +115,7 @@ function prep(k, CH, mutu) {
         sp: m.at.map((v, i) => v - pv[jn][i]),
         rel: mat(...m.at.map((v, i) => v - pv[jn][i])),
         pool: q,
+        rusak: q.rusak,
         mesh: 1,
       };
     }),
@@ -152,7 +154,7 @@ const rel = (p, w) => {
   const g = w[p.joint].g;
   return g == 1 ? p.rel : mat(...p.sp.map((v) => v * g), ...p.rot);
 };
-export function draw(k, base, pose, mutu = "ringan") {
+export function draw(k, base, pose, mutu = "ringan", rusak = 0) {
   const r = rigs[mutu][k],
     w = solve(r, base, pose);
   for (const p of r.P) {
@@ -160,7 +162,9 @@ export function draw(k, base, pose, mutu = "ringan") {
     if (k == "Tungku" && p.light) { glow(new T.Vector3().setFromMatrixPosition(w[p.joint]), Math.min(5.5, 4.6 * api.lentera(w[p.joint], s))); continue; }
     tmp.multiplyMatrices(w[p.joint], rel(p, w)).multiply(sc.makeScale(...p.size.map((v) => v * s)));
     const q = p.pool;
+    if (k == "Jangkar" && p.joint == "retak") continue; // garis retak lama; di web retaknya digambar di permukaan batu
     if (q.count < q.instanceMatrix.count) {
+      if (p.rusak) p.rusak.array[q.count] = rusak;
       q.setMatrixAt(q.count, tmp);
       p.mesh ? q.count++ : q.setColorAt(q.count++, p.col);
     }
@@ -899,6 +903,41 @@ export const bara = (p, tuju) => { boom.percik(p, mutu > 1 ? 8 : 18, 1.2); api.k
 // titik di depan kamera yang tampak di posisi layar (x, y)
 export function titikLayar(x, y, jarak = 14) { const r = jari(x, y); return { titik: r.at(jarak, new T.Vector3()), besar: 0.32 }; }
 export const getar = () => boom.getar(); // guncangan kamera, 0 = diam
+// Serpihan batu sungguhan: terpental, memantul di lantai, diam sebentar, lalu hilang.
+let kerikil = [];
+GEO.kerikil = (() => {
+  const g = new T.IcosahedronGeometry(0.5, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = 0.72 + 0.42 * Math.abs(Math.sin(Math.round(x * 50) * 1.3 + Math.round(y * 50) * 2.1 + Math.round(z * 50) * 0.7));
+    p.setXYZ(i, x * r, y * r * 0.72, z * r);
+  }
+  return g;
+})();
+const WARNA_BATU = [[127, 118, 132], [104, 96, 112], [146, 134, 140], [88, 80, 96]].map(RGB), sudut = new T.Euler();
+const ac = (a, b) => a + Math.random() * (b - a);
+function pecahan(p, n, besar, lebar, laju) {
+  for (let i = 0; i < n && kerikil.length < 260; i++) {
+    const a = ac(0, 6.28), v = laju * ac(0.35, 1);
+    kerikil.push({ p: new T.Vector3(p.x + ac(-lebar, lebar), p.y + ac(-lebar, lebar), p.z + ac(-lebar, lebar)), v: new T.Vector3(Math.cos(a) * v + laju * 0.25, ac(0.3, 1.2) * laju, Math.sin(a) * v), r: [ac(0, 6), ac(0, 6), ac(0, 6)], w: ac(-14, 14), z: besar * ac(0.4, 1) ** 1.5, t: 0, umur: ac(1.6, 2.8), c: WARNA_BATU[(Math.random() * 4) | 0] });
+  }
+}
+function langkahKerikil(dt) {
+  const q = pool("kerikil", "batu");
+  kerikil = kerikil.filter((k) => {
+    k.t += dt;
+    const lantai = 1.02 + k.z * 0.3;
+    k.v.y -= 38 * dt;
+    k.p.addScaledVector(k.v, dt);
+    if (k.p.y < lantai) { k.p.y = lantai; const pantul = Math.abs(k.v.y) > 3; k.v.y = pantul ? -k.v.y * 0.36 : 0; const g = pantul ? 0.62 : Math.exp(-9 * dt); k.v.x *= g; k.v.z *= g; k.w *= g; }
+    k.r[0] += k.w * dt; k.r[2] += k.w * 0.7 * dt;
+    const z = k.z * Math.min(1, (k.umur - k.t) / 0.35);
+    if (z <= 0) return false;
+    if (q.count < q.instanceMatrix.count) { q.setMatrixAt(q.count, tmp.makeRotationFromEuler(sudut.set(...k.r)).scale(new T.Vector3(z, z, z)).setPosition(k.p)); q.setColorAt(q.count++, k.c); }
+    return true;
+  });
+}
+export function gigit(p, kuat = 1) { boom.debuBatu(p, kuat); pecahan(p, Math.round(7 * kuat), 0.42 + 0.1 * kuat, 0.35, 8 + kuat * 1.5); }
+export function runtuh(p) { const q = p.clone(); q.y += 2.6; boom.debuBatu(q, 3.4, 1.7); pecahan(q, 34, 1.25, 1.6, 8); }
 const BESI = RGB([58, 54, 56]);
 function peluru(p) {
   const q = pool("bola", "logam");
@@ -908,6 +947,7 @@ function peluru(p) {
 }
 export function stepFx(dt) {
   boom.langkah(dt);
+  langkahKerikil(dt);
   api.langkah(dt, glow);
   sweeps = sweeps.filter((w) => {
     w.x += 72 * dt;
@@ -973,6 +1013,7 @@ export const clearFx = () => {
   shots = [];
   late = [];
   boom.bersih();
+  kerikil = [];
   api.bersih();
 };
 
@@ -1093,6 +1134,7 @@ function kirimPool() {
   for (const k in pools) {
     const p = pools[k];
     p.instanceMatrix.needsUpdate = true;
+    if (p.rusak) p.rusak.needsUpdate = true;
     if (p.instanceColor) p.instanceColor.needsUpdate = true;
   }
 }

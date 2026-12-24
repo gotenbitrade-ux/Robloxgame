@@ -131,10 +131,49 @@ export default (T, R, S, cam) => {
     "marmer",
     "kulit",
   ];
-  const skin = (k, col, glow = 0, o = {}) => {
+  // Batu yang bisa digigit dan retak. rs = kerusakan tiap batu (0 utuh .. 1 hancur), at = letak bagian ini di badan.
+  // Gigitan: titik-titik mesh di dalam bola didorong ke permukaannya sehingga batunya benar-benar cekung.
+  const GIGIT = [[1.8, 5.6, -1.8, 1.3], [2.1, 1.9, -2.1, 1.25], [1.7, 5.55, 1.7, 0.95], [0.3, 3.6, -2.25, 0.95], [1.9, 3.1, -1.75, 0.9], [2.45, 0.8, 0.95, 0.95], [-0.4, 5.7, -2.1, 1.15], [2.0, 1.7, 2.1, 1.2]];
+  const bisaRetak = (x, at) => {
+    x.uniforms.at = { value: new T.Vector3(...at) };
+    x.vertexShader = x.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float rs;uniform vec3 at;varying float vR,vB;varying vec3 rP;")
+      .replace(
+        "#include <beginnormal_vertex>",
+        `#include <beginnormal_vertex>
+vec3 bP=position+at;rP=bP;vR=rs;vB=0.;
+${GIGIT.map(([a, b, c, r], i) => `{vec3 d=bP-vec3(${a.toFixed(2)},${b.toFixed(2)},${c.toFixed(2)});float l=length(d),g=${r.toFixed(2)}*smoothstep(${(0.03 + i * 0.115).toFixed(3)},${(0.11 + i * 0.115).toFixed(3)},rs);g*=1.+.07*sin(bP.y*7.+${i}.)+.05*sin(bP.z*9.+bP.x*5.);if(l<g){d/=max(l,.001);bP+=d*(g-l);objectNormal=-d;vB=1.;}}`).join("\n")}`,
+      )
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed=bP-at;");
+    x.fragmentShader = x.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying float vR,vB;varying vec3 rP;
+vec3 h3(vec3 p){p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));return fract(sin(p)*43758.5453);}
+// jarak ke batas sel Voronoi = garis retak; z = angka acak tetap untuk tiap garis
+vec2 celah(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;vec3 ca=vec3(0.),cb=ca;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 g=vec3(x,y,z),o=h3(i+g);float d=length(g+o-f);if(d<a){b=a;cb=ca;a=d;ca=i+g;}else if(d<b){b=d;cb=i+g;}}return vec2(b-a,fract(sin(dot(ca+cb,vec3(12.9,78.2,37.7)))*4375.5));}`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `float retak=0.;
+if(vR>.015){vec3 q=rP+.10*vec3(sin(rP.y*6.1+rP.z*3.),sin(rP.z*5.3+rP.x*4.),sin(rP.x*6.7+rP.y*3.7))+.035*sin(rP.yzx*23.);
+float dekat=smoothstep(3.6,.4,length(rP-vec3(2.1,3.,-1.2)))*.30;
+vec2 c=celah(q*.62);float ada=smoothstep(.0,.22,vR*1.25+dekat*smoothstep(0.,.2,vR)-c.y*.98);float w=(.018+.075*vR)*ada;retak=ada*(1.-smoothstep(w*.35,w+.012,c.x));
+float tepi=ada*(1.-smoothstep(w,w+.10,c.x))*(1.-retak);
+if(vR>.3){vec2 s=celah(q*1.55+4.);float a2=smoothstep(.0,.25,(vR-.3)*1.15-s.y*.8);float w2=(.03+.05*vR)*a2;retak=max(retak,.85*a2*(1.-smoothstep(w2*.3,w2+.02,s.x)));}
+float gigi=.5+.5*sin(rP.y*11.+3.*sin(rP.z*4.)+rP.x*4.);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.345,.35)*(.62+.62*GH),vB*.72);
+diffuseColor.rgb*=1.-.22*vB*gigi;diffuseColor.rgb*=1.+.32*tepi;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.010,.014),retak*.94);
+GH+=-1.6*retak-.55*vB*gigi;}
+#include <roughnessmap_fragment>
+roughnessFactor=max(roughnessFactor,vB*.9);`,
+      );
+  };
+  const skin = (k, col, glow = 0, o = {}, at = null) => {
     const [g, f, b, p] = TK[k],
       m = new T.MeshStandardMaterial({ color: col, vertexColors: true, ...p, ...o });
-    m.customProgramCacheKey = () => k + glow;
+    m.customProgramCacheKey = () => k + glow + (at ? "retak" : "");
     m.onBeforeCompile = (x) => {
       x.uniforms.gt = { value: GR[g] };
       x.vertexShader = x.vertexShader
@@ -165,6 +204,7 @@ varying vec3 gP,gN;uniform sampler2D gt;float gh(){vec3 w=pow(abs(normalize(gN))
           `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*${glow.toFixed(2)};`,
         );
       x.fragmentShader = q;
+      if (at) bisaRetak(x, at);
     };
     return m;
   };
@@ -220,7 +260,7 @@ varying vec3 gP,gN;uniform sampler2D gt;float gh(){vec3 w=pow(abs(normalize(gN))
       return m;
     }
     if (h.m == "Glass" || h.m == "kaca") return skin("kulit", col, 0.55, { roughness: 0.15 });
-    return skin(h.y == 7 && h.m == "Slate" && h.g != "p" ? "batu" : STY[h.y] || "kulit", col, h.y == 15 ? 0.1 : 0);
+    return skin(h.y == 7 && h.m == "Slate" && h.g != "p" ? "batu" : STY[h.y] || "kulit", col, h.y == 15 ? 0.1 : 0, {}, h.id.startsWith("Jangkar_") && h.y == 3 && h.j != "kelopak" ? h.at : null);
   };
   // pantulan dari langit
   const pm = new T.PMREMGenerator(R);
