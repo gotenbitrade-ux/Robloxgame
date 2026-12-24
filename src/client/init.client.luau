@@ -15,7 +15,7 @@ local Rigs = require(Shared:WaitForChild("Rigs")) :: any
 local Efek = require(Shared:WaitForChild("Efek")) :: any
 local Kamera = require(Shared:WaitForChild("Kamera")) :: any
 local Peta = require(Shared:WaitForChild("Peta")) :: any
-local TOWER = Peta.LIST[Config.MAP].tower
+local mapId = Config.MAP
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 local actionEvent = remotes:WaitForChild("Action") :: RemoteEvent
@@ -278,6 +278,12 @@ camButton.Activated:Connect(function()
 	end
 end)
 
+-- ganti peta sebelum gelombang pertama
+local mapButton = button("Map", UDim2.new(0, 176, 0, 36), UDim2.new(1, -8, 0, 126), Vector2.new(1, 0))
+mapButton.Activated:Connect(function()
+	actionEvent:FireServer("peta", Peta.next(mapId))
+end)
+
 -- mercusuar dibuat tembus pandang bila menghalangi kamera
 local towerParts: { BasePart } = {}
 local towerHidden = false
@@ -288,7 +294,7 @@ local function findTower()
 	end
 	for _, d in map:GetDescendants() do
 		if d:IsA("BasePart") and d.Name ~= "Petak" then
-			local flat = Vector2.new(d.Position.X - TOWER[1], d.Position.Z - TOWER[2])
+			local flat = Vector2.new(d.Position.X - Peta.LIST[mapId].tower[1], d.Position.Z - Peta.LIST[mapId].tower[2])
 			local own = d:FindFirstAncestor("Mercusuar") ~= nil
 			if own or (d:FindFirstAncestor("Hiasan") and flat.Magnitude < 5.5) then
 				d.CanQuery = false
@@ -336,7 +342,8 @@ local function placeCamera(dt: number, target: Vector3?)
 	local x, y, z = Kamera.eye(shown.yaw, shown.pitch, shown.distance)
 	local eye = shown.focus + Vector3.new(x, y, z)
 	camera.CFrame = CFrame.lookAt(eye, shown.focus)
-	hideTower(Kamera.blocked(eye.X, eye.Z, shown.focus.X, shown.focus.Z, TOWER[1], TOWER[2]))
+	local tower = Peta.LIST[mapId].tower
+	hideTower(Kamera.blocked(eye.X, eye.Z, shown.focus.X, shown.focus.Z, tower[1], tower[2]))
 end
 
 -- daftar pemain bawaan menutupi tombol, jadi rekor ditampilkan sendiri
@@ -366,8 +373,6 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------- petak
-local world = workspace:WaitForChild("Dunia")
-world:WaitForChild("Petak")
 local folder = Instance.new("Folder")
 folder.Name = "Tampilan"
 folder.Parent = workspace
@@ -380,8 +385,6 @@ local function press(lane: number, col: number)
 	end
 end
 
-local beam = world:WaitForChild("Sinar") :: Model
-local beamHome = beam:GetPivot()
 
 -- cari petak atau penjaga di bawah jari
 local function tap(at: Vector3)
@@ -422,7 +425,7 @@ end)
 UserInputService.InputChanged:Connect(function(input, processed)
 	if input.UserInputType == Enum.UserInputType.MouseWheel then
 		if overview and not processed then
-			cam.zoom = math.clamp(cam.zoom * (1 - input.Position.Z * 0.1), Kamera.MIN_ZOOM, Kamera.MAX_ZOOM)
+			cam.zoom = math.clamp(cam.zoom * (1 - input.Position.Z * 0.1), Kamera.MIN_ZOOM, Peta.LIST[mapId].zoom or Kamera.MAX_ZOOM)
 		end
 		return
 	end
@@ -461,7 +464,7 @@ UserInputService.TouchPinch:Connect(function(_, scale, _, state)
 	if state == Enum.UserInputState.Begin then
 		pinchStart = cam.zoom
 	elseif overview then
-		cam.zoom = math.clamp(pinchStart / math.max(scale, 0.05), Kamera.MIN_ZOOM, Kamera.MAX_ZOOM)
+		cam.zoom = math.clamp(pinchStart / math.max(scale, 0.05), Kamera.MIN_ZOOM, Peta.LIST[mapId].zoom or Kamera.MAX_ZOOM)
 	end
 end)
 
@@ -748,15 +751,74 @@ local function float(pos: Vector3, text: string)
 	Debris:AddItem(p, 1)
 end
 
--- Terompet Kabut di pangkal tiap jalur
+-- Terompet Kabut di pangkal tiap jalur; tempatnya mengikuti peta
 local horns: { { base: CFrame, puppet: any, anim: any } } = {}
 for lane = 1, Config.LANES do
-	local spot = Peta.LIST[Config.MAP].horn
-	local base = CFrame.new(spot[1], spot[2], (Views.at(lane, 1) :: Vector3).Z)
 	local model = Views.unit("Terompet") :: Model
 	ghost(model)
 	model.Parent = folder
-	horns[lane] = { base = base, puppet = Views.puppet(model), anim = Anim.new("Terompet") }
+	horns[lane] = { base = CFrame.new(), puppet = Views.puppet(model), anim = Anim.new("Terompet") }
+end
+
+-- dipanggil saat permainan dimulai dan setiap kali server mengganti peta
+local beam: Model? = nil
+local beamHome = CFrame.new()
+local function adoptMap(world: Instance)
+	local id = world:GetAttribute("Peta")
+	if type(id) ~= "string" or not Peta.LIST[id] then
+		return
+	end
+	mapId = id
+	mapButton.Text = "Map: " .. Peta.LIST[id].name .. " >"
+	towerHidden = false
+	table.clear(towerParts)
+	local spot = Peta.LIST[id].horn
+	for lane, horn in horns do
+		horn.base = CFrame.new(spot[1], spot[2], (Views.at(lane, 1) :: Vector3).Z)
+	end
+	cam.zoom = math.min(cam.zoom, Peta.LIST[id].zoom or Kamera.MAX_ZOOM)
+	beam = nil
+	task.spawn(function()
+		local found = world:WaitForChild("Sinar", 20)
+		if found and found:IsA("Model") and mapId == id then
+			beamHome = found:GetPivot()
+			beam = found
+		end
+	end)
+end
+workspace.ChildAdded:Connect(function(child)
+	if child.Name == "Dunia" then
+		adoptMap(child)
+	end
+end)
+adoptMap(workspace:WaitForChild("Dunia"))
+
+-- petir di peta badai: kilat jauh di langit dan layar yang sekejap terang
+local flash = Instance.new("ColorCorrectionEffect")
+flash.Parent = game:GetService("Lighting")
+local nextBolt = os.clock() + 4
+local function storm(now: number)
+	if now < nextBolt then
+		return
+	end
+	nextBolt = now + 4 + math.random() * 6
+	if not Peta.LIST[mapId].storm then
+		return
+	end
+	local a = math.random() * math.pi * 2
+	local at = Vector3.new(30 + math.cos(a) * 300, 170, math.sin(a) * 300)
+	while at.Y > 0 do
+		local to = at + Vector3.new((math.random() - 0.5) * 34, -14 - math.random() * 16, (math.random() - 0.5) * 34)
+		local p = orb(at, 1, Color3.fromRGB(190, 215, 255))
+		p.Shape = Enum.PartType.Block
+		p.Size = Vector3.new(2, 2, (to - at).Magnitude + 1)
+		p.CFrame = CFrame.lookAt((at + to) / 2, to)
+		TweenService:Create(p, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+		Debris:AddItem(p, 0.5)
+		at = to
+	end
+	flash.Brightness = 0.22
+	TweenService:Create(flash, TweenInfo.new(0.5), { Brightness = 0 }):Play()
 end
 
 local function playEvent(e: any)
@@ -849,6 +911,7 @@ stateEvent.OnClientEvent:Connect(function(what: string, a: any, b: any)
 		baraText.Text = "Bara " .. lastBara
 		refreshCards(lastBara)
 	end
+	mapButton.Visible = state.wave == 0
 	if state.phase == "prep" then
 		waveText.Text = "Gelombang " .. (state.wave + 1) .. " dalam " .. state.timer
 	elseif state.phase == "wave" then
@@ -865,7 +928,10 @@ say("Pilih penjaga, lalu ketuk petak. Geser layar untuk memutar kamera.")
 local unitClock = 0
 RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
-	beam:PivotTo(beamHome * CFrame.Angles(0, now * 0.35, 0))
+	if beam and beam.Parent then
+		beam:PivotTo(beamHome * CFrame.Angles(0, now * 0.35, 0))
+	end
+	storm(now)
 	local lead: EnemyView? = nil -- musuh terdepan, diikuti kamera depan dan belakang
 	for _, view in enemyViews do
 		view.pos = view.pos:Lerp(view.goal, 1 - math.exp(-9 * dt))

@@ -17,7 +17,7 @@
           "Anchored": true, "Neutral": true, "Duration": 0,
           "Position": [-12, 0.05, 30], "Size": [14, 1, 10],
           "Color": [0.42, 0.29, 0.22], "Material": "WoodPlanks",
-          "TopSurface": "Smooth"
+          "TopSurface": "Smooth", "Transparency": 1
         }
       }
     },

@@ -1,11 +1,17 @@
 -- Semua peta permainan. Ukuran papan (5 jalur x 9 petak) sama di tiap peta, jadi aturan tidak berubah.
 -- Menambah peta: tulis satu fungsi pembangun, lalu daftarkan di Peta.LIST paling bawah.
 local Kit = require(script.Parent.Kit) :: any
+local Hias = require(script.Parent.Hias) :: any
+local beku = require(script.Parent.PetaBeku) :: any
+local kota = require(script.Parent.PetaKota) :: any
+local kapal = require(script.Parent.PetaKapal) :: any
+local gua = require(script.Parent.PetaGua) :: any
 
 local Peta = {}
 local LANES, COLS = Kit.LANES, Kit.COLS
 local part, solid, drum, ball, egg = Kit.part, Kit.solid, Kit.drum, Kit.ball, Kit.egg
 local V = Vector3.new
+local finish, lightBeam = Hias.finish, Hias.lightBeam
 
 local WOOD = { Color3.fromRGB(150, 104, 72), Color3.fromRGB(128, 88, 62) }
 local AMBER = Color3.fromRGB(255, 176, 74)
@@ -13,53 +19,6 @@ local IRON = Color3.fromRGB(62, 66, 84)
 local CREAM = Color3.fromRGB(242, 230, 206)
 local CORAL = Color3.fromRGB(214, 92, 78)
 local MIST = Color3.fromRGB(158, 140, 226)
-
----------------------------------------------------------------- bagian yang dipakai semua peta
--- petak yang bisa ditekan
-local function board(world: Model, gap: number, colors: { Color3 }, material: Enum.Material)
-	local tiles = Instance.new("Folder")
-	tiles.Name = "Petak"
-	tiles.Parent = world
-	for lane = 1, LANES do
-		for col = 1, COLS do
-			local pos = Kit.at(lane, col)
-			local tile = solid(tiles, V(Kit.CELL_X - math.min(gap, 0.3), 1, Kit.CELL_Z - gap), CFrame.new(pos.X, 0.5, pos.Z), colors[(lane + col) % 2 + 1], material)
-			tile.Name = "Petak"
-			tile:SetAttribute("Lane", lane)
-			tile:SetAttribute("Col", col)
-		end
-	end
-end
-
--- hiasan: ketukan menembusnya, dan benda kecil tidak berbayang supaya ringan
-local function finish(group: Model, world: Model)
-	for _, d in group:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.CanQuery = false
-			d.CastShadow = math.max(d.Size.X, d.Size.Y, d.Size.Z) > 1.5 and d.Transparency < 0.3
-		end
-	end
-	group.Parent = world
-end
-
--- sinar mercusuar, diputar di layar pemain
-local function lightBeam(world: Model, at: Vector3)
-	local beam = Instance.new("Model")
-	beam.Name = "Sinar"
-	local hub = part(beam, V(0.2, 0.2, 0.2), CFrame.new(at), AMBER)
-	hub.Transparency = 1
-	hub.CanQuery = false
-	beam.PrimaryPart = hub
-	for _, s in { -1, 1 } do
-		for _, wide in { 2.6, 5.2 } do
-			local ray = part(beam, V(90, wide, wide), hub.CFrame * CFrame.new(s * 47, 0, 0), Color3.fromRGB(255, 226, 150), Enum.Material.Neon, Enum.PartType.Cylinder)
-			ray.Transparency = if wide > 3 then 0.9 else 0.82
-			ray.CastShadow = false
-			ray.CanQuery = false
-		end
-	end
-	beam.Parent = world
-end
 
 ---------------------------------------------------------------- peta 1: teras karang saat senja
 local function teras(world: Model)
@@ -143,7 +102,7 @@ local function teras(world: Model)
 	end
 
 	-- lantai teras: petak pasir dan batu toska tanpa celah
-	board(world, 0.15, { SAND, TEAL }, Enum.Material.Sandstone)
+	Hias.board(world, 0.15, { SAND, TEAL }, { Enum.Material.Sandstone })
 	solid(world, V(COLS * Kit.CELL_X + 4, 5, LANES * Kit.CELL_Z + 5), CFrame.new((COLS - 1) * Kit.CELL_X / 2, -1.75, 0), Color3.fromRGB(178, 142, 110), Enum.Material.Sandstone)
 	for _, s in { -1, 1 } do -- tepi pasir tidak rata
 		for i = 0, 11 do
@@ -454,7 +413,7 @@ end
 
 -- dermaga, mercusuar, dan petak yang bisa ditekan
 local function dermaga(world: Model)
-	board(world, 1.2, WOOD, Enum.Material.WoodPlanks)
+	Hias.board(world, 1.2, WOOD, { Enum.Material.WoodPlanks })
 	local halfZ = LANES * Kit.CELL_Z / 2
 	for lane = 1, LANES do
 		-- jalur kabut tempat makhluk muncul
@@ -501,30 +460,71 @@ end
 
 
 ---------------------------------------------------------------- daftar peta
--- tower: posisi mercusuar (x, z). horn: tempat Terompet Kabut (x, y). light, air, water, clouds: suasana, dipasang oleh server.
+-- tower: posisi mercusuar (x, z). horn: tempat Terompet Kabut (x, y). floor: isi dunia di bawah papan.
+-- light, air, water, clouds: suasana, dipasang oleh server. storm: ada petir. zoom: batas menjauh kamera.
+local rgb = Color3.fromRGB
 Peta.LIST = {
 	Teras = {
 		name = "Teras Karang", build = teras, tower = { 62, -56 }, horn = { -6.9, 2.3 },
 		light = {
 			ClockTime = 6.75, Brightness = 2.3, ExposureCompensation = 0.1,
-			Ambient = Color3.fromRGB(134, 116, 146), OutdoorAmbient = Color3.fromRGB(146, 126, 158),
-			ColorShift_Top = Color3.fromRGB(255, 176, 112), FogColor = Color3.fromRGB(150, 126, 162),
+			Ambient = rgb(134, 116, 146), OutdoorAmbient = rgb(146, 126, 158),
+			ColorShift_Top = rgb(255, 176, 112), FogColor = rgb(150, 126, 162),
 		},
-		air = {
-			Density = 0.32, Offset = 0.1, Glare = 0.6, Haze = 1.8,
-			Color = Color3.fromRGB(214, 160, 158), Decay = Color3.fromRGB(104, 84, 140),
+		sunrise = true, -- matahari harus rendah di atas laut (+X), di belakang musuh
+		air = { Density = 0.32, Offset = 0.1, Glare = 0.6, Haze = 1.8, Color = rgb(214, 160, 158), Decay = rgb(104, 84, 140) },
+		water = rgb(44, 74, 116),
+		clouds = { Cover = 0.62, Density = 0.55, Color = rgb(190, 150, 186) },
+	},
+	Kapal = {
+		name = "Kapal Karam", build = kapal, tower = { 168, 40 }, horn = { -6.9, 2.3 }, storm = true,
+		light = {
+			ClockTime = 5.4, Brightness = 1.9, ExposureCompensation = 0.4,
+			Ambient = rgb(110, 122, 156), OutdoorAmbient = rgb(118, 132, 168), FogColor = rgb(52, 66, 96), FogEnd = 620,
 		},
-		water = Color3.fromRGB(44, 74, 116),
-		clouds = { Cover = 0.62, Density = 0.55, Color = Color3.fromRGB(190, 150, 186) },
+		air = { Density = 0.3, Offset = 0, Glare = 0, Haze = 2, Color = rgb(92, 112, 146), Decay = rgb(38, 48, 76) },
+		water = rgb(24, 74, 100),
+		clouds = { Cover = 0.95, Density = 0.9, Color = rgb(66, 76, 104) },
+	},
+	Gua = {
+		name = "Gua Kristal", build = gua, tower = { 206, 32 }, horn = { -6.9, 2.3 }, zoom = 1.12,
+		light = {
+			ClockTime = 0, Brightness = 1.2, ExposureCompensation = 0.35, GlobalShadows = false,
+			Ambient = rgb(120, 118, 170), OutdoorAmbient = rgb(110, 110, 165), FogColor = rgb(24, 26, 60), FogStart = 200, FogEnd = 1400,
+		},
+		water = rgb(20, 78, 124),
+	},
+	Kota = {
+		name = "Kota Tenggelam", build = kota, tower = { 100, 34 }, horn = { -6.9, 2.3 }, floor = Enum.Material.Sand,
+		light = {
+			ClockTime = 12.4, Brightness = 2.4, Ambient = rgb(120, 170, 186), OutdoorAmbient = rgb(120, 180, 196),
+			ColorShift_Top = rgb(150, 240, 240), FogColor = rgb(24, 120, 156),
+		},
+		air = { Density = 0.4, Offset = 0, Glare = 0, Haze = 2.4, Color = rgb(40, 160, 190), Decay = rgb(14, 84, 124) },
+	},
+	Beku = {
+		name = "Teluk Beku", build = beku, tower = { 60, -56 }, horn = { -6.9, 2.3 },
+		light = {
+			ClockTime = 0.6, Brightness = 1.9, ExposureCompensation = 0.35,
+			Ambient = rgb(120, 140, 190), OutdoorAmbient = rgb(124, 146, 200), FogColor = rgb(26, 44, 96), FogStart = 260, FogEnd = 1600,
+		},
+		water = rgb(18, 56, 96),
 	},
 	Dermaga = {
 		name = "Dermaga Kayu", build = dermaga, tower = { -13, 0 }, horn = { -6.2, 0.5 },
 		light = {
-			ClockTime = 16.8, Brightness = 2.2, Ambient = Color3.fromRGB(143, 135, 168), OutdoorAmbient = Color3.fromRGB(153, 145, 179),
-			FogColor = Color3.fromRGB(128, 115, 153),
+			ClockTime = 16.8, Brightness = 2.2, Ambient = rgb(143, 135, 168), OutdoorAmbient = rgb(153, 145, 179),
+			FogColor = rgb(128, 115, 153),
 		},
 	},
 } :: { [string]: any }
+
+-- urutan berpindah: menang di satu peta membuka peta berikutnya
+Peta.ORDER = { "Teras", "Kapal", "Gua", "Kota", "Beku", "Dermaga" }
+
+function Peta.next(id: string): string
+	return Peta.ORDER[(table.find(Peta.ORDER, id) or 0) % #Peta.ORDER + 1]
+end
 
 function Peta.build(id: string): Model
 	local world = Instance.new("Model")

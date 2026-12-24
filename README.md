@@ -13,6 +13,8 @@ Game Roblox bertahan per jalur untuk satu pemain atau lebih. Jaga mercusuar dari
 
 Penjaga (selain Landak Laut dan Buntal Petasan) bisa dinaikkan sampai level 3 atau dibongkar.
 
+Peta: Teras Karang, Kapal Karam, Gua Kristal, Kota Tenggelam, Teluk Beku, dan Dermaga Kayu. Ganti lewat tombol Map sebelum memasang penjaga; setelah menang, game pindah ke peta berikutnya.
+
 Kamera: geser layar untuk memutar 360°, cubit atau roda tetikus untuk mendekat, dan tombol kiri untuk sudut siap pakai.
 
 Terompet Kabut: satu per jalur dan gratis. Saat musuh sampai di ujung jalur, terompet meniup sekali dan menyapu seluruh jalur itu.
@@ -31,7 +33,9 @@ Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place koson
 - `src/shared/Config.luau`: semua angka keseimbangan
 - `src/shared/Sim.luau`: aturan permainan
 - `src/shared/Views.luau`: bentuk penjaga dan musuh
-- `src/shared/Peta.luau`: semua peta; pilih lewat `Config.MAP` (`Teras` atau `Dermaga`)
+- `src/shared/Peta.luau`: daftar peta, urutan, dan suasananya
+- `src/shared/PetaBeku.luau`, `PetaKota.luau`, `PetaKapal.luau`, `PetaGua.luau`: isi tiap peta
+- `src/shared/Hias.luau`: batu, dermaga, mercusuar, karang, es, dan cuaca
 - `src/shared/Kit.luau`: alat menyusun bentuk
 - `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi 
 - `src/shared/Anim.luau`: gerakan tiap karakter

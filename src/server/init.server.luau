@@ -14,37 +14,59 @@ local TICK = 0.1
 local RESULT_TIME = 10
 local ACTION_GAP = 0.08
 
-workspace.Terrain:FillBlock(CFrame.new(30, -14, 0), Vector3.new(1000, 24, 1000), Enum.Material.Water)
-Views.world(Config.MAP).Parent = workspace
+---------------------------------------------------------------- peta
+local Lighting = game:GetService("Lighting")
+-- nilai awal supaya suasana peta lama tidak terbawa
+local PLAIN_LIGHT = {
+	ClockTime = 14, Brightness = 2, ExposureCompensation = 0, GlobalShadows = true,
+	Ambient = Color3.fromRGB(140, 134, 160), OutdoorAmbient = Color3.fromRGB(150, 145, 175),
+	ColorShift_Top = Color3.new(), FogColor = Color3.fromRGB(128, 115, 153), FogStart = 160, FogEnd = 560,
+}
+local mapId = ""
+local mapModel: Model? = nil
+local moodParts: { Instance } = {}
 
--- suasana sesuai peta
-do
-	local Lighting = game:GetService("Lighting")
-	local look = Peta.LIST[Config.MAP]
-	for name, value in look.light do
-		(Lighting :: any)[name] = value
+local function setMap(id: string)
+	if id == mapId then
+		return
 	end
-	-- matahari Teras harus rendah di atas laut (+X), di belakang musuh
-	if Config.MAP == "Teras" and Lighting:GetSunDirection().X < 0 then
+	mapId = id
+	local look = Peta.LIST[id]
+	if mapModel then
+		mapModel:Destroy()
+	end
+	for _, o in moodParts do
+		o:Destroy()
+	end
+	table.clear(moodParts)
+
+	workspace.Terrain:FillBlock(CFrame.new(30, -14, 0), Vector3.new(1000, 24, 1000), look.floor or Enum.Material.Water)
+	workspace.Terrain.WaterColor = look.water or Color3.fromRGB(44, 110, 130)
+	for name, value in PLAIN_LIGHT do
+		local wanted = look.light[name];
+		(Lighting :: any)[name] = if wanted ~= nil then wanted else value
+	end
+	if look.sunrise and Lighting:GetSunDirection().X < 0 then
 		Lighting.ClockTime = 24 - Lighting.ClockTime
 	end
 	local function add(class: string, props: any, parent: Instance)
-		local o = Instance.new(class) :: any
-		for name, value in props do
-			o[name] = value
+		if props then
+			local o = Instance.new(class) :: any
+			for name, value in props do
+				o[name] = value
+			end
+			o.Parent = parent
+			table.insert(moodParts, o)
 		end
-		o.Parent = parent
 	end
-	if look.air then
-		add("Atmosphere", look.air, Lighting)
-	end
-	if look.clouds then
-		add("Clouds", look.clouds, workspace.Terrain)
-	end
-	if look.water then
-		workspace.Terrain.WaterColor = look.water
-	end
+	add("Atmosphere", look.air, Lighting)
+	add("Clouds", look.clouds, workspace.Terrain)
+
+	local model = Views.world(id) :: Model
+	model.Parent = workspace
+	mapModel = model
 end
+setMap(Config.MAP)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -129,6 +151,17 @@ actionEvent.OnServerEvent:Connect(function(player, action, lane, col, kind)
 		ok, message = sim:place(player, kind, lane, col)
 	elseif action == "naik" then
 		ok, message = sim:upgrade(player, lane, col)
+	elseif action == "peta" then
+		-- hanya sebelum gelombang pertama dan selagi papan kosong; lane berisi nama peta
+		if type(lane) ~= "string" or not Peta.LIST[lane] then
+			return
+		elseif sim.wave > 0 or next(sim.units) ~= nil then
+			message = "Map hanya bisa diganti sebelum memasang penjaga"
+		else
+			setMap(lane)
+			sim.timer = math.max(sim.timer, 15)
+			ok, message = true, "Map: " .. Peta.LIST[lane].name
+		end
 	elseif action == "bongkar" then
 		ok, message = sim:sell(player, lane, col)
 	else
@@ -182,6 +215,9 @@ local function broadcast()
 end
 
 local function restart()
+	if sim.phase == "win" then
+		setMap(Peta.next(mapId))
+	end
 	sim = Sim.new(Config)
 	for _, player in Players:GetPlayers() do
 		sim:addPlayer(player)
