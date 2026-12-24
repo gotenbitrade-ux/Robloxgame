@@ -112,15 +112,18 @@ await build({
     },
   }],
 });
-// huruf ikut di dalam halaman; tanda versi membuat browser mengambil data baru setelah pembaruan
+// Huruf ikut di dalam halaman. Berkas lain masuk folder bernama versi, jadi setiap terbitan utuh dan aman disimpan lama oleh browser.
 const css = fs.readFileSync(path.join(out, "main.css"), "utf8");
 fs.rmSync(path.join(out, "main.css"));
+const files = fs.readdirSync(out).sort();
 const hash = crypto.createHash("sha256");
-for (const f of fs.readdirSync(out).sort()) hash.update(fs.readFileSync(path.join(out, f)));
+for (const f of files) hash.update(f).update(fs.readFileSync(path.join(out, f)));
 const versi = hash.digest("hex").slice(0, 10);
+fs.mkdirSync(path.join(out, versi));
+for (const f of files) fs.renameSync(path.join(out, f), path.join(out, versi, f));
 fs.writeFileSync(path.join(out, "index.html"), read("web/index.html")
-  .replace("<style>", () => `<meta name="versi" content="${versi}">\n<style>\n${css.trim()}`)
-  .replace('src="main.js"', `src="main.js?${versi}"`));
+  .replace("<style>", () => `<style>\n${css.trim()}`)
+  .replace('src="main.js"', `src="${versi}/main.js"`));
 let total = 0;
-for (const f of fs.readdirSync(out)) total += fs.statSync(path.join(out, f)).size;
-console.log("dist/web siap:", (total / 1e6).toFixed(1), "MB");
+for (const f of files) total += fs.statSync(path.join(out, versi, f)).size;
+console.log("dist/web siap, versi", versi + ":", (total / 1e6).toFixed(1), "MB");

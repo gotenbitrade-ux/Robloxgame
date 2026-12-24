@@ -738,9 +738,8 @@ function storm(dt) {
   S.add(bolt);
 }
 // peta diambil saat dibutuhkan; hanya satu peta yang disimpan di memori kartu grafis
-const versi = document.querySelector("meta[name=versi]")?.content || "";
 export async function ambil(file) {
-  const r = await fetch(file + (versi && "?" + versi));
+  const r = await fetch(new URL(file, import.meta.url)); // sefolder dengan main.js
   if (!r.ok) throw new Error(file + " " + r.status);
   return r.json();
 }

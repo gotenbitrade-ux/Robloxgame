@@ -49,11 +49,11 @@ jobs:
           git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Nomor aset mesh [skip ci]"
           git push || echo "::warning::Nomor aset mesh tidak tersimpan; mesh akan diunggah ulang di publish berikutnya."
-  # versi web dibangun dari kode yang sama; hasilnya diunduh dari halaman Actions (belum terbit otomatis)
+  # versi web dibangun dari kode yang sama; hasilnya diunduh dari halaman Actions dan, dari main, terbit ke branch web-rilis
   web:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write # mengisi branch web-rilis
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,3 +71,6 @@ jobs:
         with:
           name: web
           path: dist/web
+      - name: Terbitkan web
+        if: github.ref == 'refs/heads/main'
+        run: bash .github/terbit_web.sh
