@@ -1,0 +1,32 @@
+{
+  "name": "MercusuarTerakhir",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$properties": { "CharacterWalkSpeed": 20 },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "StarterGui": { "$properties": { "ScreenOrientation": "LandscapeSensor" } },
+    "Workspace": {
+      "$properties": { "FallenPartsDestroyHeight": -80 },
+      "TitikMulai": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true, "Neutral": true, "Duration": 0,
+          "Position": [-12, 0.05, 30], "Size": [14, 1, 10],
+          "Color": [0.42, 0.29, 0.22], "Material": "WoodPlanks",
+          "TopSurface": "Smooth"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 18.4, "Brightness": 2, "GlobalShadows": true,
+        "Ambient": [0.36, 0.34, 0.5], "OutdoorAmbient": [0.42, 0.4, 0.56],
+        "FogColor": [0.33, 0.3, 0.46], "FogStart": 140, "FogEnd": 520
+      }
+    }
+  }
+}
