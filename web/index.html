@@ -111,6 +111,10 @@ button:disabled{opacity:.5;cursor:default}
 </div>
 <div id="galeri" hidden><p id="galInfo"></p><div id="siapa" role="group" aria-label="Karakter"></div><div id="gerak" role="group" aria-label="Gerakan"></div><button id="galTutup">Kembali</button></div>
 <div id="muat" class="layar"><h1>Mercusuar Terakhir</h1><p id="muatTeks">Menyiapkan game…</p><div><i id="muatBar"></i></div></div>
+<script>
+// bila kode utama tidak sempat jalan (misalnya WebGL mati), pemain tetap diberi tahu
+addEventListener("error", () => { const m = document.getElementById("muat"); if (!m.hidden) document.getElementById("muatTeks").textContent = "Game gagal dijalankan di browser ini. Coba Chrome atau Safari terbaru dengan grafis 3D (WebGL) aktif."; }, true);
+</script>
 <script type="module" src="main.js"></script>
 </body>
 </html>
