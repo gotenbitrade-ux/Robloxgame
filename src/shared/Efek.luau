@@ -12,7 +12,6 @@ local TOSKA, UNGU, MERAH_MUDA = { 92, 226, 214 }, { 176, 140, 255 }, { 255, 130,
 local ASAP, KELP, KAYU = { 214, 204, 214 }, { 40, 130, 92 }, { 150, 104, 72 }
 local ARANG = { 44, 38, 38 }
 local PESTA = { EMAS, KORAL, TOSKA, UNGU, MERAH_MUDA, KREM }
-Efek.JEJAK = { KREM, EMAS, KORAL, MERAH_MUDA, UNGU, TOSKA }
 
 local TAU = math.pi * 2
 local function rnd(a: number, b: number): number
@@ -42,34 +41,21 @@ local function spray(add: (any) -> (), count: number, speed: number, up: number,
 end
 
 local RECIPES: { [string]: () -> { Grain } } = {
+	-- serpihan mesiu menyala di moncong; api dan asapnya digambar tiap platform
 	moncong = function()
 		local list, add = maker()
-		add({ from = 1.4, to = 4.4, life = 0.14, color = KREM, fade = 0.2 })
-		add({ from = 1, to = 6, life = 0.24, color = EMAS, shape = "cincin", fade = 0.55 })
-		add({ pos = { 0.8, 0.2, 0 }, from = 0.6, to = 4, life = 0.3, color = TOSKA, shape = "cincin", fade = 0.55, delay = 0.05 })
-		for i = 1, 14 do -- kembang api sempit ke depan
-			local a = i / 14 * TAU
-			local open = rnd(3, 10)
+		for _ = 1, 5 do
 			add({
-				vel = { rnd(20, 40), math.cos(a) * open + 5, math.sin(a) * open }, gravity = 34,
-				from = rnd(0.6, 1.1), life = rnd(0.35, 0.6), color = PESTA[i % #PESTA + 1],
-			})
-		end
-		for i = 1, 5 do
-			add({
-				vel = { rnd(3, 9), rnd(1.5, 4), rnd(-3, 3) }, from = 0.8, to = rnd(2, 3), life = rnd(0.5, 0.8),
-				color = ASAP, fade = 0.45, delay = 0.04,
+				vel = { rnd(16, 34), rnd(0, 8), rnd(-6, 6) }, gravity = 40, from = rnd(0.12, 0.24),
+				life = rnd(0.25, 0.45), color = if math.random() < 0.5 then { 255, 170, 70 } else ARANG,
 			})
 		end
 		return list
 	end,
+	-- peluru besi menghantam: serpihan gelap terpental
 	kena = function()
 		local list, add = maker()
-		add({ from = 1.6, to = 5.5, life = 0.16, color = KREM, fade = 0.15 })
-		add({ from = 1, to = 9, life = 0.3, color = EMAS, shape = "gelang", fade = 0.5 })
-		spray(add, 14, 17, 19, PESTA, 1, 0.7, 40)
-		spray(add, 8, 8, 27, { EMAS, KREM, MERAH_MUDA }, 0.7, 0.85, 40, 0.06) -- semburan kedua ke atas
-		spray(add, 6, 10, 14, { TOSKA, KREM }, 0.65, 0.6, 42) -- cipratan air
+		spray(add, 9, 9, 16, { ARANG, { 96, 82, 72 }, { 40, 110, 80 } }, 0.3, 0.6, 46)
 		return list
 	end,
 	-- bunga api kecil dari bara, melayang naik lalu padam
@@ -166,18 +152,12 @@ function Efek.at(g: Grain, t: number): (number?, number, number, number, number)
 	return g.pos[1] + g.vel[1] * s, g.pos[2] + g.vel[2] * s - g.gravity * s * s / 2, g.pos[3] + g.vel[3] * s, size, clear
 end
 
--- lintasan mutiara: hampir lurus dengan sedikit lengkungan
+-- lintasan peluru: hampir lurus dengan sedikit lengkungan
 function Efek.flight(distance: number): number
 	return math.clamp(distance / 95, 0.08, 0.55)
 end
 function Efek.arc(k: number, distance: number): number
 	return 4 * k * (1 - k) * math.min(distance * 0.05, 2.2)
 end
-
--- ekor peluru: satu butir tiap jarak ini
-Efek.TRAIL_GAP = 1.1
-Efek.TRAIL = {
-	pos = { 0, 0, 0 }, vel = { 0, 0, 0 }, gravity = 0, from = 1.25, to = 0, life = 0.42, delay = 0, shape = "bola", fade = 0.1,
-}
 
 return Efek

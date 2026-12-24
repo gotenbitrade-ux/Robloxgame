@@ -2,7 +2,7 @@
 // Ukuran, jumlah, dan warnanya dari Efek.LEDAKAN (dipakai juga oleh Roblox); di sini hanya cara menggambarnya.
 import * as T from "three";
 
-const MAKS = 320;
+const MAKS = 560;
 const acak = (a, b) => a + Math.random() * (b - a);
 
 // tekstur asap: derau berlapis yang tersambung di tepinya
@@ -124,6 +124,40 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     getar = Math.max(getar, b / 14);
   }
 
+  // Tembakan meriam ke arah +x: kilat dan semburan api di moncong, asap mesiu yang tertinggal, dan bunga api.
+  // Bila banyak kepiting menembak bersamaan, jumlah gumpalannya dikurangi.
+  const MESIU = new T.Color(0.50, 0.47, 0.44), DEBU = new T.Color(0.36, 0.29, 0.22);
+  const hemat = (h) => h * (isi.length > 300 ? 0.45 : isi.length > 180 ? 0.7 : 1);
+  function tembak(p, h = 1) {
+    const f = hemat(h), n = (x) => Math.max(1, Math.round(x * f)), geser = (x) => p.clone().add(new T.Vector3(x, 0, 0));
+    tambah({ jenis: 2, p: geser(0.6), v: new T.Vector3(4, 0, 0), dari: 2, ke: 4.2, umur: 0.09, c: MESIU, pekat: 0.75 });
+    for (let i = 0, m = n(12); i < m; i++) { // lidah api memanjang ke depan
+      const k = i / m, a = acak(0, 6.28), s = 0.2 + k * 1.5;
+      tambah({ p: geser(-0.35 + k * 0.5), v: new T.Vector3(3 + k * 46, Math.cos(a) * s * 3, Math.sin(a) * s * 3), dari: 0.45, ke: 0.8 + k * 0.65, umur: acak(0.16, 0.3), panas: acak(1.15, 1.6), seret: 13, naik: 0.1, c: MESIU, pekat: 0.95 });
+    }
+    for (let i = 0, m = n(8); i < m; i++) { // asap mesiu
+      const a = acak(0, 6.28), s = acak(0.5, 3.4);
+      tambah({ p: geser(acak(-0.3, 0.6)), v: new T.Vector3(acak(2, 25), Math.cos(a) * s, Math.sin(a) * s), dari: 0.4, ke: acak(1.1, 2), umur: acak(0.6, 1.25), panas: 0.3, seret: 6.5, naik: acak(0.12, 0.38), c: MESIU, pekat: 0.5, tunda: acak(0, 0.07) });
+    }
+    for (let i = 0, m = n(9); i < m; i++) { // gelang asap di bibir moncong
+      const a = (i / m) * 6.28 + 0.4;
+      tambah({ p: geser(-0.1), v: new T.Vector3(-1, Math.cos(a) * 7, Math.sin(a) * 7), dari: 0.25, ke: 0.8, umur: acak(0.22, 0.42), seret: 8, naik: 0.05, c: MESIU, pekat: 0.26 });
+    }
+    for (let i = 0, m = n(12); i < m; i++) {
+      const a = acak(0, 6.28), s = acak(0.5, 6);
+      tambah({ jenis: 1, p: geser(0.4), v: new T.Vector3(acak(18, 48), Math.cos(a) * s + 2, Math.sin(a) * s), dari: acak(0.05, 0.1), ke: 0.02, umur: acak(0.18, 0.5), panas: acak(0.9, 1.4), seret: 3, jatuh: 26, c: MESIU, panjang: 0.022 });
+    }
+  }
+  const ekor = (p) => tambah({ p: p.clone(), v: new T.Vector3(acak(2, 6), acak(-0.5, 0.8), acak(-0.5, 0.5)), dari: 0.28, ke: acak(0.6, 0.95), umur: acak(0.35, 0.65), panas: 0.24, seret: 4, naik: 0.2, c: MESIU, pekat: 0.2 });
+  // peluru menghantam: percikan api, semburan debu balik arah, dan serpihan
+  function hantam(p, h = 1) {
+    const f = hemat(h), n = (x) => Math.max(1, Math.round(x * f));
+    tambah({ jenis: 2, p: p.clone(), v: new T.Vector3(), dari: 1.4, ke: 3.2, umur: 0.08, c: MESIU, pekat: 0.7 });
+    for (let i = 0, m = n(5); i < m; i++) { const a = acak(0, 6.28), s = acak(2, 9); tambah({ p: p.clone(), v: new T.Vector3(-acak(0, 6), Math.cos(a) * s, Math.sin(a) * s), dari: 0.35, ke: acak(1, 1.6), umur: acak(0.2, 0.36), panas: acak(1, 1.4), seret: 9, naik: 0.2, c: MESIU, pekat: 0.9 }); }
+    for (let i = 0, m = n(8); i < m; i++) { const a = acak(0, 6.28), s = acak(3, 11); tambah({ p: p.clone(), v: new T.Vector3(-acak(1, 10), Math.cos(a) * s + 3, Math.sin(a) * s), dari: 0.35, ke: acak(1.1, 2), umur: acak(0.45, 0.95), panas: 0.18, seret: 6, naik: 0.25, c: i % 2 ? DEBU : MESIU, pekat: 0.55, tunda: acak(0, 0.04) }); }
+    for (let i = 0, m = n(14); i < m; i++) { const a = acak(0, 6.28), s = acak(4, 16); tambah({ jenis: 1, p: p.clone(), v: new T.Vector3(-acak(2, 18), Math.abs(Math.cos(a) * s) + 3, Math.sin(a) * s), dari: acak(0.06, 0.12), ke: 0.02, umur: acak(0.25, 0.65), panas: acak(0.9, 1.4), seret: 1.6, jatuh: 40, c: MESIU, panjang: 0.026 }); }
+    getar = Math.max(getar, 0.05);
+  }
   // bunga api kecil yang melayang naik dari bara
   function percik(p, n = 14, kuat = 1) {
     for (let i = 0; i < n; i++) {
@@ -164,5 +198,5 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     for (const a of [aP, aA, aB, aC, aV]) a.needsUpdate = true;
   }
   const bersih = () => { isi = []; puing = []; terang = getar = 0; for (const x of noda) { x.sisa = 0; x.m.visible = false; } };
-  return { meledak, percik, langkah, bersih, getar: () => getar };
+  return { meledak, tembak, ekor, hantam, percik, langkah, bersih, getar: () => getar };
 }

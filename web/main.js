@@ -159,7 +159,9 @@ function kejadian(e) {
       if (u) P.play(u.a, "aksi");
       const m = u ? u.pos.clone().add(V(P.rigs.ringan.Meriam.muzzle)) : titik(p, 3, 0, 0);
       P.sparks("moncong", m);
-      P.shoot(m, titik(at(e.lane, e.to), 0, 2.4, 0));
+      const sasaran = titik(at(e.lane, e.to), -2.7, 3, 0); // bagian depan badan musuh, supaya hantamannya terlihat
+      sasaran.x = Math.max(sasaran.x, m.x + 1);
+      P.shoot(m, sasaran);
       break;
     }
     case "gema": P.gema(p, 24, [120, 200, 214]); break;

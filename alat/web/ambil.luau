@@ -94,7 +94,7 @@ for _, id in Peta.ORDER do
 	fs.writeFile(OUT .. "map-" .. string.lower(id) .. ".json", serde.encode("json", { parts = list, mist = mist, pita = pita, cuaca = cuaca }))
 end
 local Efek, Kamera = require("../../src/shared/Efek") :: any, require("../../src/shared/Kamera") :: any
-out.fx = { JEJAK = Efek.JEJAK, TRAIL = Efek.TRAIL, GAP = Efek.TRAIL_GAP, SWEEP = Efek.SWEEP_GAP, LEDAKAN = Efek.LEDAKAN }
+out.fx = { SWEEP = Efek.SWEEP_GAP, LEDAKAN = Efek.LEDAKAN }
 for _, n in Efek.NAMES do out.fx[n] = {}; for i = 1, 5 do
 	local l = Efek.make(n)
 	for _, g in l do for k = 1, 3 do g.vel[k] = r(g.vel[k]) end; g.from = r(g.from); g.to = r(g.to); g.life = r(g.life) end

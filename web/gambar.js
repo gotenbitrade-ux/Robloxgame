@@ -872,6 +872,8 @@ export function sparks(n, p, wait = 0) {
     return;
   }
   const besar = G.D.fx.LEDAKAN[n];
+  if (n == "moncong") boom.tembak(p, mutu > 1 ? 0.6 : 1);
+  if (n == "kena") boom.hantam(p, mutu > 1 ? 0.6 : 1);
   if (besar) boom.meledak(besar, p, mutu > 1 ? 0.6 : 1);
   const l = G.D.fx[n];
   for (const g of l[(Math.random() * l.length) | 0])
@@ -879,7 +881,7 @@ export function sparks(n, p, wait = 0) {
 }
 export function shoot(a, b) {
   const far = a.distanceTo(b);
-  shots.push({ a: a.clone(), b: b.clone(), far, t: 0, d: Math.min(0.55, Math.max(0.08, far / 95)), tr: 0, n: 0 });
+  shots.push({ a: a.clone(), b: b.clone(), far, t: 0, d: Math.min(0.55, Math.max(0.08, far / 95)), tr: 0 });
 }
 function put(m, p, s, c, al, flat) {
   if (m.count >= FXN) return;
@@ -897,7 +899,13 @@ export const bara = (p, tuju) => { boom.percik(p, mutu > 1 ? 8 : 18, 1.2); api.k
 // titik di depan kamera yang tampak di posisi layar (x, y)
 export function titikLayar(x, y, jarak = 14) { const r = jari(x, y); return { titik: r.at(jarak, new T.Vector3()), besar: 0.32 }; }
 export const getar = () => boom.getar(); // guncangan kamera, 0 = diam
-const PEARL = RGB([255, 244, 206]);
+const BESI = RGB([58, 54, 56]);
+function peluru(p) {
+  const q = pool("bola", "logam");
+  if (q.count >= q.instanceMatrix.count) return;
+  q.setMatrixAt(q.count, tmp.makeScale(1.15, 1.15, 1.15).setPosition(p));
+  q.setColorAt(q.count++, BESI);
+}
 export function stepFx(dt) {
   boom.langkah(dt);
   api.langkah(dt, glow);
@@ -916,16 +924,15 @@ export function stepFx(dt) {
     const k = Math.min(s.t / s.d, 1),
       p = s.a.clone().lerp(s.b, k);
     p.y += 4 * k * (1 - k) * Math.min(s.far * 0.05, 2.2);
+    // ekor asap tipis di belakang peluru besi
     while (s.tr < k * s.far) {
       const u = s.tr / s.far,
-        J = G.D.fx.JEJAK,
         o = s.a.clone().lerp(s.b, u);
       o.y += 4 * u * (1 - u) * Math.min(s.far * 0.05, 2.2);
-      s.tr += G.D.fx.GAP;
-      live.push({ g: G.D.fx.TRAIL, p: o, t: 0, c: RGB(J[++s.n % J.length]) });
+      s.tr += mutu > 1 ? 3 : 1.5;
+      boom.ekor(o);
     }
-    put(fxBall, p, 1.35, PEARL, 1);
-    glow(p, 6);
+    peluru(p);
     if (k >= 1) {
       sparks("kena", s.b);
       return 0;

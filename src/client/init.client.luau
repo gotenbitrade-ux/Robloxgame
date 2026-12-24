@@ -749,21 +749,83 @@ local function explode(name: string, pos: Vector3)
 	shake = math.max(shake, b / 14)
 end
 
+-- tembakan meriam ke +X dan hantaman pelurunya
+local POWDER = Color3.fromRGB(188, 182, 176)
+local FIRE = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 236, 180)), ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 150, 50)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 40, 15)),
+})
+local function muzzle(pos: Vector3)
+	local p = orb(pos, 0.2, CREAM)
+	p.Transparency = 1
+	Debris:AddItem(p, 1.6)
+	local ahead = { EmissionDirection = Enum.NormalId.Right }
+	local function jet(count: number, props: { [string]: any })
+		for key, value in ahead do
+			props[key] = value
+		end
+		puff(p, count, props)
+	end
+	jet(8, {
+		Texture = PARTICLES .. "smoke_main.dds", Color = ColorSequence.new(POWDER), Lifetime = NumberRange.new(0.6, 1.25), Speed = NumberRange.new(7, 27),
+		Drag = 6.5, Acceleration = Vector3.new(0, 2, 0), SpreadAngle = Vector2.new(12, 12), Size = sizes(0.8, 3.4), Transparency = fades(0.45, 0.15), LightInfluence = 0.9,
+	})
+	jet(8, {
+		Texture = PARTICLES .. "fire_main.dds", Color = FIRE, Lifetime = NumberRange.new(0.1, 0.22), Speed = NumberRange.new(14, 36),
+		Drag = 12, SpreadAngle = Vector2.new(9, 9), Size = sizes(0.7, 2), Transparency = fades(0, 0.4), LightEmission = 0.9, LightInfluence = 0, Brightness = 4,
+	})
+	jet(10, {
+		Texture = PARTICLES .. "sparkles_main.dds", Color = ColorSequence.new(Color3.fromRGB(255, 190, 90)), Lifetime = NumberRange.new(0.18, 0.5), Speed = NumberRange.new(18, 46),
+		Drag = 3, Acceleration = Vector3.new(0, -26, 0), SpreadAngle = Vector2.new(14, 14), Size = sizes(0.25, 0.05), LightEmission = 1, LightInfluence = 0, Brightness = 4,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 170, 90)
+	light.Range = 16
+	light.Brightness = 5
+	light.Parent = p
+	TweenService:Create(light, TweenInfo.new(0.16), { Brightness = 0 }):Play()
+	sparks("moncong", pos)
+end
+
+local function impact(pos: Vector3)
+	local p = orb(pos, 0.2, CREAM)
+	p.Transparency = 1
+	Debris:AddItem(p, 1.2)
+	puff(p, 8, {
+		Texture = PARTICLES .. "smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(150, 134, 116)), Lifetime = NumberRange.new(0.45, 0.95), Speed = NumberRange.new(3, 12),
+		Drag = 6, Acceleration = Vector3.new(0, 3, 0), Size = sizes(0.7, 3.2), Transparency = fades(0.4, 0.15), LightInfluence = 0.9,
+	})
+	puff(p, 5, {
+		Texture = PARTICLES .. "fire_main.dds", Color = FIRE, Lifetime = NumberRange.new(0.14, 0.3), Speed = NumberRange.new(2, 9),
+		Drag = 9, Size = sizes(0.7, 2.2), Transparency = fades(0, 0.4), LightEmission = 0.9, LightInfluence = 0, Brightness = 3,
+	})
+	puff(p, 12, {
+		Texture = PARTICLES .. "sparkles_main.dds", Color = ColorSequence.new(Color3.fromRGB(255, 180, 80)), Lifetime = NumberRange.new(0.25, 0.65), Speed = NumberRange.new(6, 20),
+		Drag = 1.6, Acceleration = Vector3.new(0, -40, 0), Size = sizes(0.25, 0.05), LightEmission = 1, LightInfluence = 0, Brightness = 4,
+	})
+	sparks("kena", pos)
+end
+
 biteChips = function(pos)
 	sparks("serpih", pos)
 end
 
-type Shot = { part: Part, from: Vector3, goal: Vector3, age: number, time: number, far: number, trail: number, count: number }
+type Shot = { part: Part, from: Vector3, goal: Vector3, age: number, time: number, far: number }
 local shots: { Shot } = {}
 local function shoot(from: Vector3, goal: Vector3)
 	local far = (goal - from).Magnitude
-	local p = orb(from, 1.35, Color3.fromRGB(255, 244, 206))
-	local light = Instance.new("PointLight")
-	light.Color = AMBER
-	light.Range = 10
-	light.Brightness = 1.5
-	light.Parent = p
-	table.insert(shots, { part = p, from = from, goal = goal, age = 0, time = Efek.flight(far), far = far, trail = 0, count = 0 })
+	local p = orb(from, 1.15, Color3.fromRGB(58, 54, 56)) -- peluru besi berekor asap tipis
+	p.Material = Enum.Material.Metal
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = PARTICLES .. "smoke_main.dds"
+	smoke.Color = ColorSequence.new(POWDER)
+	smoke.Rate = 45
+	smoke.Lifetime = NumberRange.new(0.35, 0.65)
+	smoke.Speed = NumberRange.new(0, 1)
+	smoke.Size = sizes(0.6, 1.7)
+	smoke.Transparency = fades(0.65, 0.1)
+	smoke.Parent = p
+	table.insert(shots, { part = p, from = from, goal = goal, age = 0, time = Efek.flight(far), far = far })
 end
 
 -- gelombang suara terompet yang menyapu satu jalur
@@ -788,16 +850,8 @@ local function stepEffects(dt: number)
 		local k = math.min(s.age / s.time, 1)
 		local pos = s.from:Lerp(s.goal, k) + Vector3.new(0, Efek.arc(k, s.far), 0)
 		s.part.Position = pos
-		while s.trail < k * s.far do -- ekor pelangi
-			local at = s.trail / s.far
-			s.trail += Efek.TRAIL_GAP
-			s.count += 1
-			local bead = table.clone(Efek.TRAIL)
-			bead.color = Efek.JEJAK[s.count % #Efek.JEJAK + 1]
-			grain(bead, s.from:Lerp(s.goal, at) + Vector3.new(0, Efek.arc(at, s.far), 0))
-		end
 		if k >= 1 then
-			sparks("kena", s.goal)
+			impact(s.goal)
 			s.part:Destroy()
 			table.remove(shots, i)
 		end
@@ -921,7 +975,7 @@ end
 local function playEvent(e: any)
 	local pos = if e.lane then Views.at(e.lane, e.x) + Vector3.new(0, 2.4, 0) else Vector3.zero
 	if e.t == "tembak" then
-		local goal = Views.at(e.lane, e.to) + Vector3.new(0, 2.4, 0)
+		local goal = Views.at(e.lane, e.to) + Vector3.new(-2.7, 3, 0) -- bagian depan badan musuh
 		local shooter = unitAt[e.lane * 100 + e.x]
 		local start = pos + Vector3.new(3, 0, 0)
 		if shooter and shooter.anim then
@@ -929,7 +983,8 @@ local function playEvent(e: any)
 			local m = Rigs.LIST.Meriam.muzzle
 			start = shooter.base.Position + Vector3.new(m[1], m[2], m[3])
 		end
-		sparks("moncong", start)
+		goal = Vector3.new(math.max(goal.X, start.X + 1), goal.Y, goal.Z)
+		muzzle(start)
 		shoot(start, goal)
 	elseif e.t == "gema" then
 		burst(pos, 4, 24, 0.45, Color3.fromRGB(120, 200, 214))
