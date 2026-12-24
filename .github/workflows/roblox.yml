@@ -49,3 +49,25 @@ jobs:
           git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Nomor aset mesh [skip ci]"
           git push || echo "::warning::Nomor aset mesh tidak tersimpan; mesh akan diunggah ulang di publish berikutnya."
+  # versi web dibangun dari kode yang sama; hasilnya diunduh dari halaman Actions (belum terbit otomatis)
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pasang alat
+        run: |
+          mkdir -p "$RUNNER_TEMP/alat" && cd "$RUNNER_TEMP/alat"
+          curl -fsSL -o lune.zip https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
+          unzip -qo lune.zip && chmod +x lune && echo "$PWD" >> "$GITHUB_PATH"
+      - name: Uji dan bangun
+        working-directory: alat/web
+        run: npm ci && npm test && npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist/web

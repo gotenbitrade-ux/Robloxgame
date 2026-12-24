@@ -1,6 +1,6 @@
 """Memahat bentuk.json menjadi mesh: python3 bikin.py bentuk.json <folder keluaran> [nama...]
-Hasil: <nama>.glb (untuk Roblox), <nama>.json (untuk pratinjau), dan MeshData.luau (daftar pasang)."""
-import base64, ctypes as C, json, math, os, struct, subprocess, sys, zlib
+Hasil: <nama>.glb (dipakai Roblox dan web) dan src/shared/MeshData.luau (daftar pasang)."""
+import ctypes as C, json, math, os, struct, subprocess, sys
 import numpy as np, pyfqmr
 HERE = os.path.dirname(os.path.abspath(__file__))
 SO = '/tmp/pahat.so'
@@ -117,17 +117,6 @@ def marker(name, at):
         p = c[list(a)]; n = np.cross(p[1] - p[0], p[2] - p[0]); n /= np.linalg.norm(n); k = len(vs) * 4; vs.append(p); ns.append(np.repeat(n[None], 4, 0)); fs += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
     v = np.concatenate(vs) + np.array(at, 'f4'); return {'id': name, 'v': v, 'f': np.array(fs), 'n': np.concatenate(ns), 'rel': np.ones((len(v), 3))}
 
-def web(path, meshes):
-    """bentuk ringkas untuk pratinjau: posisi 16 bit, normal dan warna 8 bit"""
-    blob = bytearray(); head = []
-    for m in meshes:
-        size = np.maximum(m['hi'] - m['lo'], 1e-4); big = len(m['v']) > 65535
-        head.append({'id': m['id'], 'n': len(m['v']), 'f': len(m['f']), 'lo': [round(float(x), 4) for x in m['lo']], 'sz': [round(float(x), 4) for x in size], 'c': [round(float(x) * 255) for x in m['base']], 'm': m['mat'], 't': m['tr'], 'g': m['grp'], 'j': m.get('joint', ''), 'u': int(big), 'y': m['sty']})
-        for a in (np.round((m['v'] - m['lo']) / size * 65535).astype('<u2'), np.round(m['n'] * 127).astype('i1'), np.round(m['rel'] * 255).astype('u1'), m['f'].astype('<u4' if big else '<u2')):
-            while len(blob) % 4: blob.append(0)
-            blob.extend(a.tobytes())
-    json.dump({'head': head, 'z': base64.b64encode(zlib.compress(bytes(blob), 9)).decode()}, open(path, 'w'), separators=(',', ':'))
-
 LEAF = lambda q: q['b'] == 'bola' and sorted(q['s'])[0] < .62 * sorted(q['s'])[1]
 near = lambda a, b, d=26: sum((x - y) ** 2 for x, y in zip(a, b)) < d * d
 
@@ -226,9 +215,9 @@ def main():
     src = json.load(open(sys.argv[1])); dst = sys.argv[2]; only = sys.argv[3:]; os.makedirs(dst, exist_ok=True)
     lua_path = dst + '/pasang.json'; data = json.load(open(lua_path)) if os.path.exists(lua_path) else {}
     def save(name, ms, marks):
-        glb(f'{dst}/{name}.glb', ms, [marker('KAL_O', (0, 0, 0)), marker('KAL_X', (marks, 0, 0)), marker('KAL_Y', (0, marks, 0)), marker('KAL_Z', (0, 0, marks))]); web(f'{dst}/{name}.json', ms)
-        data[name] = [[m['id'], m.get('joint', ''), m['mat'], m['tr'], m['grp']] + [round(float(x) * 255) for x in m['base']] + [round(float(x), 3) for x in (m['lo'] + m['hi']) / 2] + [round(float(x), 3) for x in m['hi'] - m['lo']] for m in ms]
-        print(name, len(ms), 'mesh', sum(len(m['f']) for m in ms), 'segitiga, terbesar', max(len(m['f']) for m in ms), f"{os.path.getsize(f'{dst}/{name}.glb') / 1e6:.1f} MB glb {os.path.getsize(f'{dst}/{name}.json') / 1e6:.1f} MB web", flush=True)
+        glb(f'{dst}/{name}.glb', ms, [marker('KAL_O', (0, 0, 0)), marker('KAL_X', (marks, 0, 0)), marker('KAL_Y', (0, marks, 0)), marker('KAL_Z', (0, 0, marks))])
+        data[name] = [[m['id'], m.get('joint', ''), m['mat'], m['tr'], m['grp']] + [round(float(x) * 255) for x in m['base']] + [round(float(x), 3) for x in (m['lo'] + m['hi']) / 2] + [m['sty']] for m in ms]
+        print(name, len(ms), 'mesh', sum(len(m['f']) for m in ms), 'segitiga, terbesar', max(len(m['f']) for m in ms), f"{os.path.getsize(f'{dst}/{name}.glb') / 1e6:.1f} MB glb", flush=True)
     if not only or 'karakter' in only:
         ms = []
         for kind in sorted(src['rigs']): r = rig(kind, src['rigs'][kind], src['colors']); print(' ', kind, len(r), sum(len(m['f']) for m in r)); ms += r
@@ -244,6 +233,6 @@ def main():
     num = lambda x: f'{x:.3f}'.rstrip('0').rstrip('.')
     with open(HERE + '/../../src/shared/MeshData.luau', 'w') as o:
         o.write('-- Daftar pasang mesh, dibuat oleh alat/pahat/bikin.py; jangan diubah manual.\nreturn {\n')
-        for name in data: o.write(f'{name} = [[\n' + '\n'.join('|'.join([m[0], m[1], m[2], num(m[3]), m[4], ','.join(map(str, m[5:8])), ','.join(map(num, m[8:11]))]) for m in data[name]) + '\n]],\n')
+        for name in data: o.write(f'{name} = [[\n' + '\n'.join('|'.join([m[0], m[1], m[2], num(m[3]), m[4], ','.join(map(str, m[5:8])), ','.join(map(num, m[8:11])), str(m[11])]) for m in data[name]) + '\n]],\n')
         o.write('}\n')
 main()

@@ -1,0 +1,14 @@
+{
+  "name": "mercusuar-web",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node bangun.mjs", "test": "node uji.mjs" },
+  "dependencies": {
+    "@fontsource/lilita-one": "5.2.7",
+    "@fontsource/nunito": "5.2.7",
+    "esbuild": "0.25.12",
+    "luau-web": "1.5.1",
+    "meshoptimizer": "0.22.0",
+    "three": "0.160.0"
+  }
+}

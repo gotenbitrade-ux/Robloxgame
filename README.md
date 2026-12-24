@@ -1,6 +1,6 @@
 # Mercusuar Terakhir
 
-Game Roblox bertahan per jalur untuk satu pemain atau lebih. Jaga mercusuar dari makhluk kabut selama 10 gelombang.
+Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pemain), dari satu sumber kode. Jaga mercusuar dari makhluk kabut selama 10 gelombang.
 
 | Penjaga | Bara | Fungsi |
 | --- | --- | --- |
@@ -32,7 +32,20 @@ Mengubah bentuk karakter atau peta? Pahat ulang mesh-nya: `cd alat/pahat && lune
 
 Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place kosong.
 
+## Versi web
+
+Aturan, angka, karakter, gerakan, efek, dan peta diambil dari `src/shared` dan `mesh`, jadi perubahan di sana berlaku untuk Roblox dan web sekaligus. `Config.luau` dan `Sim.luau` dijalankan apa adanya di browser dengan mesin Luau.
+
+```
+cd alat/web && npm ci && npm test && npm run build
+```
+
+Hasilnya folder `dist/web`: berkas statis yang bisa ditaruh di hosting mana pun. Butuh `lune` di PATH (atau `LUNE=/jalur/ke/lune`). Yang terpisah dari Roblox hanya tampilan: tombol, cahaya, dan simpanan rekor (di perangkat pemain).
+
 ## Isi repo
+
+- `web`: halaman, tombol, dan penggambar 3D versi web; `web/mesin.luau` penghubung ke aturan
+- `alat/web`: pembangun dan uji versi web
 
 - `src/shared/Config.luau`: semua angka keseimbangan
 - `src/shared/Sim.luau`: aturan permainan

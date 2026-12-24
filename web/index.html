@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mercusuar Terakhir</title>
+<meta name="claude:search" content="Game 3D bertahan per jalur: pemain memasang lentera, kepiting meriam, dan penjaga laut lain di dermaga untuk menahan sepuluh gelombang monster laut. Ada enam peta, kamera yang bisa diputar, dan galeri karakter. Mirip game tower defense lima jalur.">
+<meta name="theme-color" content="#1d2947">
+<style>
+:root{color-scheme:dark;--ink:#fff3dc;--deep:#1d2947;--mid:#34446f;--sun:#ffb648;--coral:#e8604a;--dim:#c9d2ea;--at:env(safe-area-inset-top,0px);--ab:env(safe-area-inset-bottom,0px);--al:env(safe-area-inset-left,0px);--ar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;background:#33406b;color:var(--ink);font:600 16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;left:0;top:0;width:100%;display:block;touch-action:none}
+#teks{pointer-events:none}
+[hidden]{display:none!important}
+h1,h2,.besar{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0}
+button{font:800 15px/1.15 Nunito,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--mid);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{background:var(--sun);color:#2a1a08}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.utama{background:var(--coral);color:#fff;font:400 21px/1 "Lilita One",Nunito,sans-serif;min-height:56px;padding:0 28px}
+
+#atas{position:fixed;top:calc(8px + var(--at));left:calc(10px + var(--al));right:calc(10px + var(--ar));display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#atas>*{pointer-events:auto}
+.papan{background:var(--deep);border-radius:10px;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px}
+#atas>.papan:first-child{flex:none}
+#bara{font-size:24px;color:var(--sun);font-variant-numeric:tabular-nums}
+#atas .papan svg{flex:none;width:20px;height:24px}
+#tengah{flex:1;max-width:340px;margin:0 auto;flex-direction:column;justify-content:center;align-items:stretch;gap:5px;padding:7px 14px;font-size:14px;line-height:1.1}
+#tengah div:first-child{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+#inti{height:9px;border-radius:5px;background:#0f1730;overflow:hidden}
+#inti i{display:block;height:100%;width:100%;background:var(--coral);transition:width .3s}
+.ikon{width:44px;padding:0;display:grid;place-items:center;background:var(--deep)}
+.ikon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#cepat{font-size:16px}
+#sudut{z-index:3;position:fixed;top:calc(60px + var(--at));right:calc(10px + var(--ar));display:grid;gap:6px}
+#sudut button{background:var(--deep);text-align:left}
+#sudut button[aria-pressed=true]{background:var(--sun)}
+#pesan{position:fixed;top:calc(64px + var(--at));left:16px;right:16px;text-align:center;font-weight:800;font-size:18px;text-shadow:0 2px 5px #101830,0 0 2px #101830;pointer-events:none}
+#pesan.buruk{color:#ffb3a4}
+#seru{position:fixed;top:26%;left:0;right:0;text-align:center;font-size:clamp(38px,9vw,68px);color:var(--sun);text-shadow:0 4px 0 #40230a,0 6px 18px #101830;pointer-events:none}
+#pilihan{z-index:2;position:fixed;transform:translate(-50%,-100%);background:var(--deep);border-radius:12px;padding:10px;display:grid;gap:8px;width:224px}
+#pilihan p{text-align:center;font-weight:800}
+#pilihan div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pilihan button{padding:6px 8px}
+#bongkar{background:#6a3140}
+
+#kartu{position:fixed;left:0;right:0;bottom:0;background:var(--deep);padding:8px calc(8px + var(--ar)) calc(8px + var(--ab)) calc(8px + var(--al));display:grid;grid-template-columns:repeat(6,minmax(0,112px));gap:7px;justify-content:center}
+#kartu button{position:relative;min-height:0;padding:0;border-radius:11px;background:var(--mid);overflow:hidden;display:grid;touch-action:none;line-height:1}
+#kartu img{width:100%;aspect-ratio:1;object-fit:cover;display:block;pointer-events:none}
+#kartu span{padding:5px 2px 0;font-size:12.5px;line-height:1.1;height:31px;display:grid;place-items:center}
+#kartu b{font:400 19px/1 "Lilita One",Nunito,sans-serif;color:var(--sun);padding:3px 0 7px}
+#kartu [aria-pressed=true]{background:var(--sun);box-shadow:0 0 0 3px #fff3dc}
+#kartu [aria-pressed=true] b{color:#2a1a08}
+#kartu .kurang img{filter:grayscale(.8) brightness(.6)}
+#kartu .kurang b{color:#a9b3cf}
+
+.layar{position:fixed;inset:0;display:grid;padding:calc(20px + var(--at)) calc(20px + var(--ar)) calc(20px + var(--ab)) calc(20px + var(--al));overflow:auto}
+#menu{align-content:space-between;justify-items:center;text-align:center;background:linear-gradient(#101a3ab0,#101a3a00 38%,#101a3a00 48%,#101a3ae6)}
+#menu h1{font-size:clamp(44px,11vw,84px);text-shadow:0 5px 0 #40230a,0 8px 24px #101830}
+#menu header p{margin-top:8px;text-shadow:0 1px 5px #101830}
+#menu section{display:grid;gap:14px;justify-items:center;width:100%}
+#peta{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:4px;scrollbar-width:none}
+#peta button{flex:none}
+.baris{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#akhir,#jeda{place-content:center;justify-items:center;gap:16px;text-align:center;background:#101a3ad0}
+#akhir h2,#jeda h2{font-size:clamp(34px,8vw,56px);color:var(--sun)}
+#galeri{position:fixed;left:0;right:0;bottom:0;background:var(--deep);padding:12px 12px calc(12px + var(--ab));display:grid;gap:10px;justify-items:center;text-align:center}
+#galeri div{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:3px;scrollbar-width:none}
+#galeri button{flex:none}
+#galTutup{position:fixed;top:calc(12px + var(--at));left:calc(12px + var(--al));background:var(--deep)}
+#gerak button{background:var(--coral)}
+#gerak button[aria-pressed=true]{background:var(--ink);color:#7a2215}
+#muat{place-content:center;justify-items:center;gap:14px;background:var(--deep);text-align:center}
+#muat h1{font-size:clamp(38px,9vw,64px)}
+#muat div{width:min(280px,70vw);height:10px;border-radius:5px;background:#0f1730;overflow:hidden}
+#muat i{display:block;height:100%;width:6%;background:var(--sun);transition:width .4s}
+@media(max-width:560px){#tengah{order:3;flex:1 0 100%;max-width:none}#atas{flex-wrap:wrap}#atas .sela{flex:1}#sudut{top:calc(112px + var(--at))}#pesan{top:calc(116px + var(--at))}#kartu{gap:5px}#kartu span{font-size:11px;padding-inline:0}#kartu b{font-size:18px}}
+@media(min-width:561px){#atas .sela{display:none}}
+@media(max-height:520px){#kartu{grid-template-columns:repeat(6,minmax(0,124px));padding-top:6px;padding-bottom:calc(6px + var(--ab))}#kartu button{grid-template-columns:44px 1fr;grid-template-rows:auto auto;align-items:center}#kartu img{grid-row:1/3;height:52px;aspect-ratio:auto}#kartu span{height:auto;padding:5px 3px 0}#kartu b{padding:2px 0 5px}#menu h1{font-size:40px}#menu{padding-top:12px;padding-bottom:12px}#menu section{gap:8px}#menu .utama{min-height:46px}#galInfo{display:none}#galeri{padding-top:6px;padding-bottom:calc(6px + var(--ab));gap:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Papan permainan 3D"></canvas>
+<canvas id="teks" aria-hidden="true"></canvas>
+
+<div id="main" hidden>
+  <div id="atas">
+    <div class="papan"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 0c1 5 8 7 8 14a8 8 0 0 1-16 1c0-4 3-5 3-9 2 1 3 2 3 4 2-2 3-6 2-10z" fill="#ff8a3c"/><path d="M10 11c1 3 4 4 4 7a4 4 0 0 1-8 0c0-2 3-3 4-7z" fill="#ffe08a"/></svg><span id="bara" class="besar" aria-label="Bara">0</span></div>
+    <span class="sela"></span>
+    <div id="tengah" class="papan"><div><span id="gelombang"></span><span id="intiTeks"></span></div><div id="inti"><i></i></div></div>
+    <button id="kamera" class="ikon" aria-label="Sudut kamera" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+    <button id="cepat" class="ikon" aria-label="Kecepatan">1×</button>
+    <button id="henti" class="ikon" aria-label="Jeda"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="sudut" hidden></div>
+  <div id="pilihan" hidden><p id="pilNama"></p><div><button id="naik"></button><button id="bongkar"></button></div></div>
+  <div id="kartu"></div>
+</div>
+<p id="pesan" role="status"></p>
+<p id="seru" class="besar" hidden></p>
+
+<div id="jeda" class="layar" hidden><h2>Jeda</h2><button id="lanjut" class="utama">Lanjutkan</button><div class="baris"><button id="ulang">Mulai lagi</button><button id="keMenu">Ke menu</button></div></div>
+<div id="akhir" class="layar" hidden><h2 id="akhirJudul"></h2><p id="akhirIsi"></p><button id="akhirUtama" class="utama"></button><div class="baris"><button id="akhirUlang">Ulangi map ini</button><button id="akhirMenu">Ke menu</button></div></div>
+<div id="menu" class="layar" hidden>
+  <header><h1>Mercusuar Terakhir</h1><p id="rekor"></p></header>
+  <section><div id="peta" role="group" aria-label="Pilih map"></div><div class="baris"><button id="mulai" class="utama">Mulai bermain</button></div><button id="keGaleri">Lihat karakter</button></section>
+</div>
+<div id="galeri" hidden><p id="galInfo"></p><div id="siapa" role="group" aria-label="Karakter"></div><div id="gerak" role="group" aria-label="Gerakan"></div><button id="galTutup">Kembali</button></div>
+<div id="muat" class="layar"><h1>Mercusuar Terakhir</h1><p id="muatTeks">Menyiapkan game…</p><div><i id="muatBar"></i></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,3 +1,5 @@
 *.rbxl
 *.rbxlx
 sourcemap.json
+node_modules/
+dist/

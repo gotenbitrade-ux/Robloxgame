@@ -23,7 +23,7 @@ local function material(name: string): Enum.Material
 end
 
 local parsed: { [string]: { Entry } } = {}
--- daftar bagian satu berkas mesh; tiap baris: id|sendi|bahan|bening|kelompok|r,g,b|x,y,z
+-- daftar bagian satu berkas mesh; tiap baris: id|sendi|bahan|bening|kelompok|r,g,b|x,y,z|gaya (hanya dipakai web)
 function Mesh.entries(name: string): { Entry }
 	if not parsed[name] then
 		local list: { Entry } = {}
