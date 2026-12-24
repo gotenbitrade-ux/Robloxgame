@@ -2,6 +2,7 @@
 // Semua bentuk, gerakan, dan efek berasal dari data hasil alat/web/ambil.luau; di sini hanya cara menggambarnya.
 import * as T from "three";
 import HD from "./hd.js";
+import { buatLedakan } from "./ledakan.js";
 
 // keadaan bersama: D = data dari kode game, papan = sedang di peta (bukan galeri)
 export const G = { D: null, map: null, papan: true, time: 0, cv: document.getElementById("c") };
@@ -868,6 +869,8 @@ export function sparks(n, p, wait = 0) {
     p = p.clone();
     return;
   }
+  const besar = G.D.fx.LEDAKAN[n];
+  if (besar) boom.meledak(besar, p, mutu > 1 ? 0.6 : 1);
   const l = G.D.fx[n];
   for (const g of l[(Math.random() * l.length) | 0])
     if (live.length < 900) live.push({ g, p: p.clone(), t: 0, c: g.C || (g.C = RGB(g.color)) });
@@ -886,8 +889,11 @@ function put(m, p, s, c, al, flat) {
   m.setColorAt(m.count, c);
   m.al.array[m.count++] = al;
 }
+const boom = buatLedakan(S, cam);
+export const getar = () => boom.getar(); // guncangan kamera, 0 = diam
 const PEARL = RGB([255, 244, 206]);
 export function stepFx(dt) {
+  boom.langkah(dt);
   sweeps = sweeps.filter((w) => {
     w.x += 72 * dt;
     while (w.last < w.x) {
@@ -952,6 +958,7 @@ export const clearFx = () => {
   live = [];
   shots = [];
   late = [];
+  boom.bersih();
 };
 
 // tanda petak: menyala saat memilih kartu, dan satu bingkai untuk petak yang disorot

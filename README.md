@@ -58,7 +58,7 @@ Hasilnya folder `dist/web`: berkas statis yang bisa ditaruh di hosting mana pun.
 - `src/shared/Kit.luau`: alat menyusun bentuk
 - `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi 
 - `src/shared/Anim.luau`: gerakan tiap karakter
-- `src/shared/Efek.luau`: percikan tembakan, ledakan, dan jejak peluru
+- `src/shared/Efek.luau`: percikan, jejak peluru, dan ukuran ledakan (gambarnya di `web/ledakan.js` dan `explode` di klien Roblox)
 - `src/shared/Kamera.luau`: kamera 360° dan sudut depan/belakang musuh
 - `src/server`, `src/client`: server dan tampilan pemain
 - `tests/balance.luau`: uji aturan dan bot

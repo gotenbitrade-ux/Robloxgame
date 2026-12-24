@@ -80,6 +80,8 @@ function aturKamera(dt) {
   const y = (lihat.yaw * Math.PI) / 180, p = (lihat.pitch * Math.PI) / 180;
   cam.position.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).multiplyScalar(lihat.jarak).add(lihat.fokus);
   cam.lookAt(lihat.fokus);
+  const g = reda ? 0 : P.getar();
+  if (g > 0.01) { const w = performance.now() / 1000; cam.position.add(V([Math.sin(w * 71) * g, Math.sin(w * 83 + 1) * g, Math.sin(w * 67 + 2) * g])); cam.rotateZ(Math.sin(w * 59) * g * 0.012); }
   cam.updateMatrixWorld();
   P.selesaiBingkai(k, lihat.jarak, lihat.fokus);
 }

@@ -670,6 +670,85 @@ local function sparks(name: string, base: Vector3)
 	end
 end
 
+-- Ledakan: kilat, bola api, asap, debu, dan bunga api memakai partikel bawaan Roblox; jumlahnya dari Efek.LEDAKAN
+local shake = 0
+local PARTICLES = "rbxasset://textures/particles/"
+local function sizes(a: number, b: number): NumberSequence
+	return NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(0.35, a + (b - a) * 0.75), NumberSequenceKeypoint.new(1, b) })
+end
+local function fades(start: number, hold: number): NumberSequence
+	return NumberSequence.new({ NumberSequenceKeypoint.new(0, start), NumberSequenceKeypoint.new(hold, start), NumberSequenceKeypoint.new(1, 1) })
+end
+local function puff(parent: Instance, count: number, props: { [string]: any })
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-40, 40)
+	e.SpreadAngle = Vector2.new(180, 180)
+	for key, value in props do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	e:Emit(count)
+end
+
+local function explode(name: string, pos: Vector3)
+	local r = Efek.LEDAKAN[name]
+	local b: number = r.besar
+	local smoke = Color3.fromRGB(r.asap[1], r.asap[2], r.asap[3])
+	local dust = Color3.fromRGB(r.debu[1], r.debu[2], r.debu[3])
+	local core = orb(pos, 0.2, CREAM)
+	core.Transparency = 1
+	local floor = orb(Vector3.new(pos.X, 1.6, pos.Z), 0.2, CREAM)
+	floor.Transparency = 1
+	Debris:AddItem(core, 4)
+	Debris:AddItem(floor, 4)
+	puff(core, r.asapBanyak, {
+		Texture = PARTICLES .. "smoke_main.dds", Color = ColorSequence.new(smoke), Lifetime = NumberRange.new(1.6, 2.8),
+		Speed = NumberRange.new(b * 0.4, b * 1.5), Drag = 3.4, Acceleration = Vector3.new(0, b * 0.9, 0),
+		Size = sizes(b * 0.3, b * 0.95), Transparency = fades(0.25, 0.3), LightInfluence = 0.8, ZOffset = -1,
+	})
+	puff(core, r.api, {
+		Texture = PARTICLES .. "fire_main.dds", Lifetime = NumberRange.new(0.45, 0.95),
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 190)), ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 170, 60)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(220, 70, 20)), ColorSequenceKeypoint.new(1, Color3.fromRGB(50, 24, 18)),
+		}),
+		Speed = NumberRange.new(b * 0.6, b * 3), Drag = 6.5, Acceleration = Vector3.new(0, b * 0.8, 0),
+		Size = sizes(b * 0.25, b * 0.75), Transparency = fades(0, 0.45), LightEmission = 0.8, LightInfluence = 0, Brightness = 3,
+	})
+	puff(core, r.percik, {
+		Texture = PARTICLES .. "sparkles_main.dds", Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 90, 30)),
+		Lifetime = NumberRange.new(0.5, 1.2), Speed = NumberRange.new(b * 2, b * 5), Drag = 1.5, Acceleration = Vector3.new(0, -34, 0),
+		Size = sizes(0.5, 0.1), Transparency = fades(0, 0.6), LightEmission = 1, LightInfluence = 0, Brightness = 4,
+	})
+	puff(floor, r.debuBanyak, {
+		Texture = PARTICLES .. "smoke_main.dds", Color = ColorSequence.new(dust), Lifetime = NumberRange.new(0.7, 1.3),
+		Speed = NumberRange.new(b * 3.5, b * 5.5), Drag = 5.2, SpreadAngle = Vector2.new(6, 180), EmissionDirection = Enum.NormalId.Front,
+		Size = sizes(b * 0.2, b * 0.6), Transparency = fades(0.35, 0.2), LightInfluence = 1,
+	})
+	-- kilat dan cahaya yang menerangi papan
+	burst(pos, b * 0.4, b * 1.5, 0.12, Color3.fromRGB(255, 236, 190))
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 160, 80)
+	light.Range = 60
+	light.Brightness = 12
+	light.Parent = core
+	TweenService:Create(light, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	-- bekas gosong yang memudar
+	local scorch = orb(Vector3.new(pos.X, 1.12, pos.Z), 1, Color3.fromRGB(26, 22, 20))
+	scorch.Shape = Enum.PartType.Cylinder
+	scorch.Material = Enum.Material.SmoothPlastic
+	scorch.CastShadow = false
+	scorch.Size = Vector3.new(0.08, b * 0.9, b * 0.9)
+	scorch.CFrame = CFrame.new(scorch.Position) * FLAT
+	scorch.Transparency = 0.35
+	TweenService:Create(scorch, TweenInfo.new(r.hangus, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+	Debris:AddItem(scorch, r.hangus + 0.1)
+	sparks(name, pos)
+	shake = math.max(shake, b / 14)
+end
+
 biteChips = function(pos)
 	sparks("serpih", pos)
 end
@@ -838,7 +917,7 @@ local function playEvent(e: any)
 	elseif e.t == "gema" then
 		burst(pos, 4, 24, 0.45, Color3.fromRGB(120, 200, 214))
 	elseif e.t == "ledak" then
-		sparks("ledak", pos)
+		explode("ledak", pos)
 	elseif e.t == "bara" then
 		local maker = unitAt[e.lane * 100 + e.x]
 		if maker and maker.anim then
@@ -858,7 +937,7 @@ local function playEvent(e: any)
 		end)
 	elseif e.t == "ranjau" then
 		task.delay(0.26, function()
-			sparks("ranjau", pos)
+			explode("ranjau", pos)
 		end)
 	elseif e.t == "tiup" then
 		local horn = horns[e.lane]
@@ -973,4 +1052,11 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	stepEffects(dt)
 	placeCamera(dt, lead and lead.pos)
+	if shake > 0.01 then
+		shake *= math.exp(-6.5 * dt)
+		local camera = workspace.CurrentCamera
+		if camera then
+			camera.CFrame *= CFrame.new(math.sin(now * 71) * shake, math.sin(now * 83 + 1) * shake, 0) * CFrame.Angles(0, 0, math.sin(now * 59) * shake * 0.012)
+		end
+	end
 end)

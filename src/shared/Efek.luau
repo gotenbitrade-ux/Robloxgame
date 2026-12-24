@@ -10,6 +10,7 @@ export type Grain = {
 local EMAS, KORAL, KREM = { 255, 190, 70 }, { 255, 108, 74 }, { 255, 244, 206 }
 local TOSKA, UNGU, MERAH_MUDA = { 92, 226, 214 }, { 176, 140, 255 }, { 255, 130, 180 }
 local ASAP, KELP, KAYU = { 214, 204, 214 }, { 40, 130, 92 }, { 150, 104, 72 }
+local ARANG = { 44, 38, 38 }
 local PESTA = { EMAS, KORAL, TOSKA, UNGU, MERAH_MUDA, KREM }
 Efek.JEJAK = { KREM, EMAS, KORAL, MERAH_MUDA, UNGU, TOSKA }
 
@@ -96,25 +97,17 @@ local RECIPES: { [string]: () -> { Grain } } = {
 		end
 		return list
 	end,
+	-- puing ledakan; api, asap, debu, dan kilatnya ada di Efek.LEDAKAN
 	ledak = function()
 		local list, add = maker()
-		add({ from = 4, to = 16, life = 0.25, color = KREM, fade = 0.35 })
-		add({ from = 4, to = 36, life = 0.6, color = EMAS, shape = "gelang", fade = 0.35 })
-		spray(add, 22, 30, 22, PESTA, 1.1, 0.9, 34)
-		spray(add, 18, 16, 38, PESTA, 0.9, 1.2, 34, 0.12)
+		spray(add, 16, 24, 26, { ARANG, { 84, 66, 56 }, { 120, 88, 64 } }, 0.6, 1.1, 48)
 		return list
 	end,
-	-- landak laut meledak: pasir, duri ungu, dan kilat merah muda
+	-- landak laut meledak: duri dan pasir terlempar
 	ranjau = function()
 		local list, add = maker()
-		add({ from = 3, to = 12, life = 0.22, color = KREM, fade = 0.15 })
-		add({ from = 3, to = 17, life = 0.45, color = { 255, 96, 200 }, shape = "gelang", fade = 0.4 })
-		spray(add, 16, 20, 22, { { 92, 58, 132 }, { 255, 96, 200 }, UNGU }, 1.1, 0.8, 40)
-		spray(add, 16, 11, 28, { { 222, 184, 140 }, { 190, 150, 110 } }, 1.2, 0.9, 46)
-		for i = 1, 5 do
-			local a = i / 5 * TAU
-			add({ vel = { math.cos(a) * 5, rnd(2, 6), math.sin(a) * 5 }, from = 2, to = 6, life = rnd(0.6, 0.9), color = { 222, 184, 140 }, fade = 0.5 })
-		end
+		spray(add, 12, 17, 24, { { 92, 58, 132 }, ARANG }, 0.5, 0.9, 48)
+		spray(add, 14, 10, 26, { { 222, 184, 140 }, { 190, 150, 110 } }, 0.32, 0.9, 48)
 		return list
 	end,
 	-- batu digigit: serpihan kecil
@@ -146,6 +139,13 @@ local RECIPES: { [string]: () -> { Grain } } = {
 		return list
 	end,
 }
+
+-- Ledakan sungguhan. besar = jari-jari dalam stud, hangus = lama bekas gosong (detik),
+-- sisanya jumlah gumpalan api, asap, debu, bunga api, dan puing berekor asap.
+Efek.LEDAKAN = {
+	ledak = { besar = 13, api = 34, asapBanyak = 16, debuBanyak = 22, percik = 46, puing = 9, hangus = 7, asap = { 74, 68, 66 }, debu = { 176, 156, 136 } },
+	ranjau = { besar = 8, api = 18, asapBanyak = 9, debuBanyak = 24, percik = 24, puing = 5, hangus = 5, asap = { 92, 84, 80 }, debu = { 206, 176, 140 } },
+} :: { [string]: any }
 
 Efek.SWEEP_GAP = 2.4 -- jarak antar potong gelombang suara (stud)
 Efek.NAMES = { "moncong", "kena", "bara", "mati", "hancur", "ledak", "ranjau", "serpih", "tiup", "sapu" }
