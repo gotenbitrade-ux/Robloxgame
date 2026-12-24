@@ -62,6 +62,14 @@ function Kit.beam(parent: Instance, a: Vector3, c: Vector3, thick: number, color
 	return Kit.part(parent, Vector3.new(len, thick, thick), cf, color, material, Enum.PartType.Cylinder)
 end
 
+-- true untuk benda padat yang punya versi mesh detail (lihat alat/pahat). Cahaya, kabut, dan sinar tetap bawaan Roblox.
+function Kit.carved(p: BasePart): boolean
+	if p.Material == Enum.Material.Neon or (p.Parent and p.Parent.Name == "Sinar") or p.Name == "Akar" then
+		return false
+	end
+	return p.Transparency < 0.05 or (p.Material == Enum.Material.Glass and p.Transparency > 0.1 and p.Transparency < 0.15)
+end
+
 function Kit.glow(parent: BasePart, range: number, brightness: number, color: Color3)
 	local light = Instance.new("PointLight")
 	light.Color = color

@@ -1,0 +1,249 @@
+"""Memahat bentuk.json menjadi mesh: python3 bikin.py bentuk.json <folder keluaran> [nama...]
+Hasil: <nama>.glb (untuk Roblox), <nama>.json (untuk pratinjau), dan MeshData.luau (daftar pasang)."""
+import base64, ctypes as C, json, math, os, struct, subprocess, sys, zlib
+import numpy as np, pyfqmr
+HERE = os.path.dirname(os.path.abspath(__file__))
+SO = '/tmp/pahat.so'
+if not os.path.exists(SO) or os.path.getmtime(SO) < os.path.getmtime(HERE + '/pahat.c'):
+    subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', SO, HERE + '/pahat.c', '-lm'])
+L = C.CDLL(SO)
+P = np.dtype([('p', 'f4', 3), ('r', 'f4', 9), ('h', 'f4', 3), ('shape', 'i4'), ('style', 'i4'), ('seed', 'f4'), ('round', 'f4'), ('blend', 'f4')])
+HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING = range(19)
+SHAPE = {'kotak': 0, 'bola': 1, 'tabung': 2}
+rng = np.random.default_rng(5)
+
+def euler(a, b, c):
+    ca, sa, cb, sb, cc, sc = math.cos(a), math.sin(a), math.cos(b), math.sin(b), math.cos(c), math.sin(c)
+    X = np.array([[1, 0, 0], [0, ca, -sa], [0, sa, ca]]); Y = np.array([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]]); Z = np.array([[cc, -sc, 0], [sc, cc, 0], [0, 0, 1]])
+    return X @ Y @ Z
+
+def pack(list_, cell=0):
+    a = np.zeros(len(list_), P)
+    for i, q in enumerate(list_):
+        h = [max(s / 2, cell * .8) for s in q['s']]
+        a[i] = (q['p'], np.asarray(q['r'], 'f4').ravel(), h, SHAPE[q['b']], q['y'], q.get('seed', 0), q.get('o', .12), q.get('k', .1))
+    return a
+
+def noise(v, f, s=0):
+    x = v * f
+    return (np.sin(x[:, 0] * 1.7 + 1.3 * np.sin(x[:, 1] * 1.1 + s) + s) + np.sin(x[:, 1] * 2.1 + 1.1 * np.sin(x[:, 2] * 1.3) + 2 * s) + np.sin(x[:, 2] * 1.9 + 1.2 * np.sin(x[:, 0] * .9 + s))) / 3
+
+def sculpt(prims, scene, cell, ratio, reach, most=19000, paint=None):
+    a = pack(prims, cell); b = pack(scene)
+    V, F, nf = C.POINTER(C.c_float)(), C.POINTER(C.c_int)(), C.c_int()
+    nv = L.sculpt(a.ctypes.data_as(C.c_void_p), len(a), C.c_float(cell), C.byref(V), C.byref(F), C.byref(nf))
+    if nv < 4 or nf.value < 4: return None
+    v = np.ctypeslib.as_array(V, (nv, 3)).copy(); f = np.ctypeslib.as_array(F, (nf.value, 3)).copy(); L.bebas(V); L.bebas(F)
+    want = int(min(most, max(len(f) * ratio, 40)))
+    for hard in (4, 6, 8, 10):
+        if len(f) <= want * 1.04: break
+        s = pyfqmr.Simplify(); s.setMesh(v, f); s.simplify_mesh(target_count=want, aggressiveness=hard, preserve_border=False, verbose=False); v, f, _ = s.getMesh()
+        v = np.ascontiguousarray(v, 'f4'); f = np.ascontiguousarray(f, 'i4')
+    used, inv = np.unique(f, return_inverse=True); v = v[used].copy(); f = inv.reshape(-1, 3).astype('i4')
+    n = np.zeros_like(v); ao = np.zeros(len(v), 'f4'); who = np.zeros(len(v), 'i4')
+    pt = lambda x: x.ctypes.data_as(C.c_void_p)
+    L.shade(pt(a), len(a), pt(b), len(b), C.c_float(max(cell * .7, .02)), C.c_float(reach), pt(v), len(v), pt(n), pt(ao), pt(who))
+    # buang normal yang berlawanan dengan sisi segitiga
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); vn = np.zeros_like(v)
+    for k in range(3): np.add.at(vn, f[:, k], fn)
+    ln = np.linalg.norm(vn, axis=1, keepdims=True) + 1e-9; vn /= ln
+    bad = ~((n * vn).sum(1) >= .35); n[bad] = vn[bad]
+    n[np.linalg.norm(n, axis=1) < .5] = (0, 1, 0)
+    return v, f, n, ao, who
+
+# titik warna: warna asal x bayangan celah x corak bahan
+def tint(v, n, ao, who, prims, top=None):
+    base = np.array([q['c'] for q in prims], 'f4')[who] / 255; y = np.array([q['y'] for q in prims])[who]; seed = np.array([q.get('seed', 0) for q in prims], 'f4')[who]
+    g = np.ones(len(v), 'f4')
+    wood = (y == KAYU) | (y == PAPAN); rock = (y == BATU) | (y == MARMER) | (y == BATA); leaf = y == DAUN; soft = (y == DAGING) | (y == KARANG)
+    g += wood * (.10 * noise(v, 1.1) + .12 * noise(v, 3.3, 2)) + rock * (.14 * noise(v, .7, 1) + .08 * noise(v, 3.1, 4)) + leaf * (.16 * noise(v, .9, 3)) + soft * (.07 * noise(v, 1.7, 5)) + (y == LOGAM) * (.08 * noise(v, 1.3, 7))
+    g *= 1 + .10 * (seed - .5) * (wood | rock | leaf)
+    c = base * g[:, None]
+    if top is not None: # lapisan salju atau lumut di sisi yang menghadap ke atas
+        k = np.clip((n[:, 1] - top[1] + .25 * noise(v, 1.3, 9)) * 4, 0, 1) * (rock | (wood & (top[2] > 0)))
+        c = c * (1 - k[:, None]) + np.array(top[0], 'f4') / 255 * (.9 + .1 * noise(v, 2, 3))[:, None] * k[:, None]
+    a = .30 + .70 * ao
+    return np.clip(c * np.stack([a, a ** 1.06, a ** 1.0 * .97 + .03], 1), 0, 1)
+
+def finish(name, mesh, color, extra):
+    v, f, n = mesh
+    B = np.clip(np.percentile(color, 96, axis=0), .04, 1); rel = np.clip(color / B, 0, 1)
+    lo, hi = v.min(0), v.max(0)
+    return dict(extra, id=name, v=v, f=f, n=n, rel=rel, base=B, lo=lo, hi=hi)
+
+def crystal(parts):
+    vs, fs, ns, cs = [], [], [], []; k = 0
+    for i in range(0, len(parts), 3):
+        q = max(parts[i:i + 3], key=lambda t: t['s'][1]); R = np.asarray(q['r'], 'f4').reshape(3, 3); w, h = q['s'][0], q['s'][1]; c = np.array(q['c']) / 255
+        o = np.array(q['p']) - R @ [0, h / 2, 0]; rot = rng.uniform(0, 1); rad = [w * .58 * rng.uniform(.82, 1.12) for _ in range(6)]
+        ring = lambda y, s: [np.array([math.cos(rot + a * math.pi / 3) * rad[a] * s, y, math.sin(rot + a * math.pi / 3) * rad[a] * s]) for a in range(6)]
+        rows = [ring(-.02 * h, .84), ring(h * .1, .97), ring(h * .72 + w * .1, 1), ring(h * .78 + w * .16, .93)]; tip = np.array([w * rng.uniform(-.12, .12), h * 1.02 + w * .55, w * rng.uniform(-.12, .12)])
+        tris = []
+        for r in range(3):
+            for a in range(6):
+                b = (a + 1) % 6; A, B_, D, E = rows[r][a], rows[r][b], rows[r + 1][a], rows[r + 1][b]; tris += [(A, D, E), (A, E, B_)]
+        for a in range(6): tris.append((rows[3][a], tip, rows[3][(a + 1) % 6]))
+        for t in tris:
+            p = np.array([o + R @ x for x in t]); nn = np.cross(p[1] - p[0], p[2] - p[0]); nn /= np.linalg.norm(nn) + 1e-9
+            if nn @ (p.mean(0) - o - R @ [0, h * .5, 0]) < 0: p = p[[0, 2, 1]]; t = (t[0], t[2], t[1]); nn = -nn
+            hh = np.array([x[1] / h for x in t]); vs.append(p); ns.append(np.repeat(nn[None], 3, 0)); fs.append([k, k + 1, k + 2]); k += 3
+            cs.append(np.clip(c[None] * (.45 + .62 * np.clip(hh, 0, 1))[:, None] + .16 * np.clip(hh - .55, 0, 1)[:, None], 0, 1))
+    return (np.concatenate(vs).astype('f4'), np.array(fs, 'i4'), np.concatenate(ns).astype('f4')), np.concatenate(cs)
+
+def glb(path, meshes, extra):
+    """satu node + satu mesh per bagian; nama node dipakai game untuk mencocokkan"""
+    buf = bytearray(); views, acc, ms, nodes = [], [], [], []
+    def add(a, target, comp, typ, **kw):
+        while len(buf) % 4: buf.append(0)
+        views.append({'buffer': 0, 'byteOffset': len(buf), 'byteLength': a.nbytes, 'target': target}); buf.extend(a.tobytes())
+        acc.append(dict({'bufferView': len(views) - 1, 'componentType': comp, 'count': len(a) if a.ndim > 1 else a.size, 'type': typ}, **kw)); return len(acc) - 1
+    for m in meshes + extra:
+        v = m['v'].astype('<f4'); a = {'POSITION': add(v, 34962, 5126, 'VEC3', min=[float(x) for x in v.min(0)], max=[float(x) for x in v.max(0)]), 'NORMAL': add(m['n'].astype('<f4'), 34962, 5126, 'VEC3')}
+        # glTF menyimpan warna titik secara linear
+        s = m['rel']; lin = np.where(s <= .04045, s / 12.92, ((s + .055) / 1.055) ** 2.4)
+        a['COLOR_0'] = add(np.concatenate([np.round(lin * 65535), np.full((len(lin), 1), 65535)], 1).astype('<u2'), 34962, 5123, 'VEC4', normalized=True)
+        big = len(v) > 65535
+        i = add(m['f'].ravel().astype('<u4' if big else '<u2'), 34963, 5125 if big else 5123, 'SCALAR')
+        ms.append({'name': m['id'], 'primitives': [{'attributes': a, 'indices': i}]}); nodes.append({'name': m['id'], 'mesh': len(ms) - 1})
+    while len(buf) % 4: buf.append(0)
+    js = json.dumps({'asset': {'version': '2.0', 'generator': 'pahat'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': ms, 'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': len(buf)}]}, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(buf)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + buf)
+
+def marker(name, at):
+    s = .5; c = np.array([[x, y, z] for x in (-s, s) for y in (-s, s) for z in (-s, s)], 'f4'); q = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    vs, fs, ns = [], [], []
+    for a in q:
+        p = c[list(a)]; n = np.cross(p[1] - p[0], p[2] - p[0]); n /= np.linalg.norm(n); k = len(vs) * 4; vs.append(p); ns.append(np.repeat(n[None], 4, 0)); fs += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
+    v = np.concatenate(vs) + np.array(at, 'f4'); return {'id': name, 'v': v, 'f': np.array(fs), 'n': np.concatenate(ns), 'rel': np.ones((len(v), 3))}
+
+def web(path, meshes):
+    """bentuk ringkas untuk pratinjau: posisi 16 bit, normal dan warna 8 bit"""
+    blob = bytearray(); head = []
+    for m in meshes:
+        size = np.maximum(m['hi'] - m['lo'], 1e-4); big = len(m['v']) > 65535
+        head.append({'id': m['id'], 'n': len(m['v']), 'f': len(m['f']), 'lo': [round(float(x), 4) for x in m['lo']], 'sz': [round(float(x), 4) for x in size], 'c': [round(float(x) * 255) for x in m['base']], 'm': m['mat'], 't': m['tr'], 'g': m['grp'], 'j': m.get('joint', ''), 'u': int(big), 'y': m['sty']})
+        for a in (np.round((m['v'] - m['lo']) / size * 65535).astype('<u2'), np.round(m['n'] * 127).astype('i1'), np.round(m['rel'] * 255).astype('u1'), m['f'].astype('<u4' if big else '<u2')):
+            while len(blob) % 4: blob.append(0)
+            blob.extend(a.tobytes())
+    json.dump({'head': head, 'z': base64.b64encode(zlib.compress(bytes(blob), 9)).decode()}, open(path, 'w'), separators=(',', ':'))
+
+LEAF = lambda q: q['b'] == 'bola' and sorted(q['s'])[0] < .62 * sorted(q['s'])[1]
+near = lambda a, b, d=26: sum((x - y) ** 2 for x, y in zip(a, b)) < d * d
+
+def rig(kind, r, colors):
+    piv = {j['name']: np.array(j['pivot']) for j in r['joints']}; scene = []; groups = {}
+    for i, q in enumerate(r['parts']):
+        c, mat = q['color'], q.get('material')
+        p = {'p': q['pos'], 'r': euler(*q['rot']), 's': q['size'], 'b': q['shape'], 'c': colors[c], 'seed': float(rng.random()), 'y': DAGING, 'k': .25, 'o': .14}
+        if mat == 'logam': p.update(y=LOGAM, k=.05, o=.1)
+        elif mat == 'kayu' or c.startswith('kayu'): p.update(y=KAYU, k=.05 if min(q['size']) < .5 else .14, o=.2)
+        elif c.startswith('batu'): p.update(y=BATU, k=.45, o=.3)
+        elif c == 'pasir': p.update(y=PASIR, k=.6)
+        elif c == 'tali': p.update(y=TALI, k=.08)
+        elif c == 'teritip': p.update(y=TERITIP, k=.05)
+        elif c in ('kelp', 'kelpTua', 'kelpMuda', 'lumut', 'bara') and LEAF(p): p.update(y=DAUN, k=.03)
+        elif c == 'lumut': p.update(y=KARANG, k=.3)
+        elif c == 'retak': p.update(y=HALUS, k=.05)
+        elif kind == 'Meriam' and q['joint'] == 'cangkang': p.update(y=SPIRAL, k=0)
+        scene.append(p)
+        if mat in ('neon', 'kaca') or c in ('hitam', 'putih'): continue
+        groups.setdefault((q['joint'], mat or '', 'cangkang' if p['y'] == SPIRAL else c), []).append(p)
+    out = []
+    for n, ((joint, mat, c), ps) in enumerate(groups.items()):
+        if c == 'cangkang': ps = [{'p': [-1.5, 2.75, 0], 'r': np.eye(3), 's': [4.5, 4.3, 4.5], 'b': 'bola', 'c': [255, 255, 255], 'seed': .3, 'y': SPIRAL, 'k': 0}]
+        m = sculpt(ps, scene, .085 if c != 'pasir' else .12, .5 if ps[0]['y'] == DAUN else .30, 1.1, 9000)
+        if m is None: continue
+        v, f, nn, ao, who = m; col = tint(v, nn, ao, who, ps)
+        if c == 'cangkang':
+            x, y = (v[:, 0] + 1.5) / 2.25, (v[:, 1] - 2.75) / 2.15; rr = np.hypot(x, y) + 1e-4; t = np.log(rr / .05) / .42 - (np.arctan2(y, x) + math.pi) / (2 * math.pi)
+            side = np.clip((np.abs(v[:, 2]) / 2.25 - .16) * 5, 0, 1); s = .5 + .5 * np.sin(2 * math.pi * (t * side + (1 - side) * v[:, 2] * .62)); s = np.clip((s - .5) * 5 + .5, 0, 1)[:, None]
+            shell = np.array([250, 226, 196]) / 255 * (1 - s) + np.array([232, 132, 88]) / 255 * s
+            col = shell * (.35 + .65 * ao[:, None]) * (1 + .06 * noise(v, 2.2, 1))[:, None]
+        if c in ('toska',): # buntal: punggung berbintik
+            col *= (1 - .28 * np.clip(noise(v, 2.6, 2) * 3 - .6, 0, 1))[:, None]
+        if c in ('oranye', 'merah'): col *= (1 + .16 * np.clip(noise(v, 4.5, 3) * 3 - 1, 0, 1))[:, None]
+        out.append(finish(f'{kind}_{n}', (v, f, nn), np.clip(col, 0, 1), {'mat': mat, 'tr': 0, 'grp': '', 'joint': joint, 'sty': ps[0]['y']}))
+    return out
+
+MAT = {'Wood': KAYU, 'WoodPlanks': PAPAN, 'Slate': BATU, 'Metal': LOGAM, 'CorrodedMetal': LOGAM, 'Sandstone': PASIR, 'Sand': PASIR, 'Brick': BATA, 'Snow': SALJU, 'Ice': ES, 'Marble': MARMER, 'Fabric': KAIN, 'Glass': KAYU, 'Cobblestone': TIKAR}
+TOP = {'Beku': ((240, 246, 255), .62, 1), 'Teras': ((92, 122, 58), .98, 0), 'Gua': ((70, 104, 84), .99, 0), 'Dermaga': ((92, 122, 58), .99, 0), 'Kota': ((214, 196, 150), .82, 0)}
+ROUND = {KAYU: .16, PAPAN: .08, BATU: .5, LOGAM: .07, BATA: .1, SALJU: .35, ES: .12, MARMER: .16, KAIN: .1, PASIR: .8}
+
+def style(q, here):
+    y = MAT.get(q['m'], DAGING); s = sorted(q['s']); c = q['c']; q['seed'] = float(rng.random()); q['k'] = .12
+    if q['m'] == 'SmoothPlastic':
+        green = c[1] > c[0] + 14 and c[1] > c[2]
+        if near(c, (190, 148, 84), 12) and q['b'] == 'tabung': y = TALI
+        elif near(c, (232, 222, 200), 8): y = TERITIP
+        elif q['g'] == 'm': y = BATA if q['s'][1] > 3 else LOGAM
+        elif LEAF(q) and (green or near(c, (240, 120, 60))): y = DAUN if s[2] > 2.2 * s[1] else CANGKANG
+        elif c[0] > c[1] and s[2] < 9 and here in ('Kota', 'Beku', 'Gua') and not near(c, (190, 62, 52), 20) and not near(c, (242, 230, 206), 20) and not near(c, (196, 112, 74), 30): y = KARANG
+    if y == KARANG: q['k'] = .35
+    if q['g'] == 'p': y = {'Slate': MARMER, 'Sandstone': MARMER}.get(q['m'], y); q['s'] = [x * k for x, k in zip(q['s'], (.985, 1.02, .985))]
+    if y == PAPAN and s[0] > 1.7 and q['g'] != 'p' and s[2] < 5: y = KAYU
+    if y in (BATU, SALJU, PASIR): q['k'] = .5
+    if y == BATU and s[2] > 40 and q['p'][1] < 5: y = MARMER; q['k'] = .3
+    if y == PASIR and s[2] > 40: q['k'] = 4
+    q['y'] = y; q['o'] = .2 if q['g'] == 'p' else ROUND.get(y, .14)
+
+def world(name, parts):
+    glass = [q for q in parts if q['m'] == 'Glass' and .1 < q['t'] < .15]; parts = [q for q in parts if not (q['m'] == 'Glass' and .1 < q['t'] < .15)]
+    for q in parts: style(q, name)
+    groups = {}
+    def reach(p): return max(abs(p[0] - 32) - 42, abs(p[2]) - 26, p[1] - 24, 0)
+    for q in parts:
+        d = reach(q['p']) - max(q['s']) * .25; lod = 0 if d < 14 else 1 if d < 38 else 2 if d < 80 else 3; g = (34, 44, 70, 110)[lod]
+        big = max(q['s']) > 60
+        key = [q['g'], q['m'], q['y'], lod] + ([-9, -9] if q['g'] or big else [math.floor(q['p'][0] / g), math.floor(q['p'][2] / g)])
+        for c in groups:
+            if list(c[:6]) == key and near(c[6], q['c'], 22 if q['g'] == 'p' else 46): groups[c].append(q); break
+        else: groups[tuple(key) + (tuple(q['c']),)] = [q]
+    out = []; k = 0
+    for key, ps in groups.items():
+        cell = (.2, .3, .6, 1.3)[key[3]]
+        thin = min(sorted(q['s'])[1] for q in ps)
+        if key[3] < 2 and thin < .8: cell = max(min(cell, thin * .42), .11)
+        if key[0] == 'p': cell = .17
+        ext = np.ptp(np.array([q['p'] for q in ps]), axis=0) + max(max(q['s']) for q in ps)
+        while np.prod(ext / cell) > 3.2e7: cell *= 1.15
+        lo = np.min([q['p'] for q in ps], 0) - 30; hi = np.max([q['p'] for q in ps], 0) + 30
+        scene = [q for q in parts if all(lo[i] < q['p'][i] < hi[i] for i in range(3)) or max(q['s']) > 40]
+        ratio = {BATU: .16, KAYU: .16, PAPAN: .16, SALJU: .10, PASIR: .05, LOGAM: .14, ES: .16, MARMER: .10, KARANG: .22, DAUN: .20, BATA: .22}.get(key[2], .16)
+        if key[0] == 'p': ratio = .055
+        if name == 'Gua' and key[3] > 0: ratio *= .55
+        m = sculpt(ps, scene, cell, ratio, (2.2, 3, 5, 8)[key[3]])
+        if m is None: continue
+        v, f, n, ao, who = m; col = tint(v, n, ao, who, ps, None if key[0] == 'p' or key[2] == PASIR else TOP.get(name))
+        out.append(finish(f'{name}_{k}', (v, f, n), col, {'mat': key[1], 'tr': 0, 'grp': key[0], 'sty': key[2]})); k += 1
+    seen = {}; glass = [q for i in range(0, len(glass) - 2, 3) for q in glass[i:i + 3]]
+    for i in range(0, len(glass) - 2, 3): seen.setdefault((tuple(glass[i]['c']), glass[i]['p'][0] // 90, glass[i]['p'][2] // 90), []).extend(glass[i:i + 3])
+    for ps in seen.values():
+        m, col = crystal(ps); out.append(finish(f'{name}_{k}', m, col, {'mat': 'Glass', 'tr': .1, 'grp': '', 'sty': 99})); k += 1
+    return out
+
+def main():
+    src = json.load(open(sys.argv[1])); dst = sys.argv[2]; only = sys.argv[3:]; os.makedirs(dst, exist_ok=True)
+    lua_path = dst + '/pasang.json'; data = json.load(open(lua_path)) if os.path.exists(lua_path) else {}
+    def save(name, ms, marks):
+        glb(f'{dst}/{name}.glb', ms, [marker('KAL_O', (0, 0, 0)), marker('KAL_X', (marks, 0, 0)), marker('KAL_Y', (0, marks, 0)), marker('KAL_Z', (0, 0, marks))]); web(f'{dst}/{name}.json', ms)
+        data[name] = [[m['id'], m.get('joint', ''), m['mat'], m['tr'], m['grp']] + [round(float(x) * 255) for x in m['base']] + [round(float(x), 3) for x in (m['lo'] + m['hi']) / 2] + [round(float(x), 3) for x in m['hi'] - m['lo']] for m in ms]
+        print(name, len(ms), 'mesh', sum(len(m['f']) for m in ms), 'segitiga, terbesar', max(len(m['f']) for m in ms), f"{os.path.getsize(f'{dst}/{name}.glb') / 1e6:.1f} MB glb {os.path.getsize(f'{dst}/{name}.json') / 1e6:.1f} MB web", flush=True)
+    if not only or 'karakter' in only:
+        ms = []
+        for kind in sorted(src['rigs']): r = rig(kind, src['rigs'][kind], src['colors']); print(' ', kind, len(r), sum(len(m['f']) for m in r)); ms += r
+        for kind in sorted(src['statis']):
+            ps = src['statis'][kind]; g = {}
+            for q in ps: style(q, ''); g.setdefault((q['m'], tuple(q['c'])), []).append(q)
+            for n, ((mat, _), l) in enumerate(g.items()):
+                v, f, nn, ao, who = sculpt(l, ps, .1, .28, 1.2, 6000); ms.append(finish(f'{kind}_{n}', (v, f, nn), tint(v, nn, ao, who, l), {'mat': mat, 'tr': 0, 'grp': '', 'joint': '', 'sty': l[0]['y']}))
+        save('karakter', ms, 20)
+    for name in src['maps']:
+        if not only or name in only: save(name, world(name, src['maps'][name]), 200)
+    json.dump(data, open(lua_path, 'w'), separators=(',', ':'))
+    num = lambda x: f'{x:.3f}'.rstrip('0').rstrip('.')
+    with open(HERE + '/../../src/shared/MeshData.luau', 'w') as o:
+        o.write('-- Daftar pasang mesh, dibuat oleh alat/pahat/bikin.py; jangan diubah manual.\nreturn {\n')
+        for name in data: o.write(f'{name} = [[\n' + '\n'.join('|'.join([m[0], m[1], m[2], num(m[3]), m[4], ','.join(map(str, m[5:8])), ','.join(map(num, m[8:11]))]) for m in data[name]) + '\n]],\n')
+        o.write('}\n')
+main()

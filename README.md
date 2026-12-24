@@ -26,6 +26,10 @@ Setiap perubahan di `main` diuji, dibangun, lalu dikirim ke Roblox. Isi dua secr
 - `ROBLOX_API_KEY`: API key Open Cloud dari akun pribadi (bukan grup), izin `universe:publish` untuk game ini
 - `ROBLOX_PLACE_ID`: angka Place ID
 
+Mesh detail di `mesh/` ikut diunggah otomatis. Untuk itu API key juga perlu izin **Assets** (Read dan Write). Tanpa izin itu game tetap terbit dengan bentuk dasar.
+
+Mengubah bentuk karakter atau peta? Pahat ulang mesh-nya: `cd alat/pahat && lune run ambil.luau /tmp/bentuk.json && python3 bikin.py /tmp/bentuk.json /tmp/hasil && cp /tmp/hasil/*.glb ../../mesh/`
+
 Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place kosong.
 
 ## Isi repo
@@ -36,6 +40,8 @@ Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place koson
 - `src/shared/Peta.luau`: daftar peta, urutan, dan suasananya
 - `src/shared/PetaBeku.luau`, `PetaKota.luau`, `PetaKapal.luau`, `PetaGua.luau`: isi tiap peta
 - `src/shared/Hias.luau`: batu, dermaga, mercusuar, karang, es, dan cuaca
+- `src/shared/Mesh.luau`, `MeshData.luau`, `MeshId.luau`: memasang mesh detail
+- `alat/pahat`: pembuat mesh detail dari bentuk dasar
 - `src/shared/Kit.luau`: alat menyusun bentuk
 - `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi 
 - `src/shared/Anim.luau`: gerakan tiap karakter
@@ -44,3 +50,4 @@ Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place koson
 - `src/server`, `src/client`: server dan tampilan pemain
 - `tests/balance.luau`: uji aturan dan bot
 - `tests/anim.luau`: uji sendi dan gerakan
+- `tests/mesh.luau`: uji pemasangan mesh

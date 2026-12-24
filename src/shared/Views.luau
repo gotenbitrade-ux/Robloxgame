@@ -3,6 +3,7 @@ local Rigs = require(script.Parent.Rigs) :: any
 
 local Kit = require(script.Parent.Kit) :: any
 local Peta = require(script.Parent.Peta) :: any
+local Mesh = require(script.Parent.Mesh) :: any
 
 local Views = {}
 
@@ -14,6 +15,27 @@ local CORAL = Color3.fromRGB(214, 92, 78)
 
 Views.at = Kit.at
 local part, drum, ball = Kit.part, Kit.drum, Kit.ball
+
+-- bentuk tanpa sendi (Genderang dan musuh lama): pakai mesh bila ada
+local function buildStatic(m: Model, kind: string, plain: (Model) -> ())
+	plain(m)
+	if not Mesh.ready("karakter") then
+		return
+	end
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and Kit.carved(d) then
+			d:Destroy()
+		end
+	end
+	for _, e in Mesh.entries("karakter") do
+		if string.match(e.id, "^(.-)_%d+$") == kind then
+			local b = Mesh.clone("karakter", e.id)
+			if b then
+				b.Parent = m
+			end
+		end
+	end
+end
 
 local function newModel(name: string): (Model, Part)
 	local model = Instance.new("Model")
@@ -88,7 +110,29 @@ local function buildRig(m: Model, root: Part, kind: string)
 		table.insert(p.joints, { name = j.name, parent = j.parent, offset = if j.parent then pivot - pivots[j.parent] else pivot,
 			scales = j.scales == true, grow = j.grow == true, rest = j.rest or 1 })
 	end
+	-- bila mesh detail tersedia, ia menggantikan semua bagian padat; cahaya, kaca, dan mata tetap bola halus bawaan
+	local carved = Mesh.ready("karakter")
+	if carved then
+		for _, e in Mesh.entries("karakter") do
+			if string.match(e.id, "^(.-)_%d+$") == kind then
+				local b = Mesh.clone("karakter", e.id) :: any
+				if b then
+					local spot = e.center - pivots[e.joint]
+					local turn = b.CFrame.Rotation
+					b.Parent = m
+					table.insert(p.pieces, {
+						joint = e.joint, part = b, size = if scales[e.joint] then b.Size else nil,
+						spot = spot, turn = turn, rel = CFrame.new(spot) * turn,
+					})
+					table.insert(p.parts, b)
+				end
+			end
+		end
+	end
 	for _, d in rig.parts do
+		if carved and not (d.material == "neon" or d.material == "kaca" or d.color == "hitam" or d.color == "putih") then
+			continue
+		end
 		local size, c = vec(d.size), Rigs.COLORS[d.color]
 		local shape = if d.shape == "tabung" then Enum.PartType.Cylinder else nil
 		local b = part(m, size, CFrame.new(), Color3.fromRGB(c[1], c[2], c[3]), if d.material then MATERIALS[d.material] else nil, shape)
@@ -189,7 +233,7 @@ function Views.unit(kind: string, level: number?): Model
 	if Rigs.LIST[kind] then
 		buildRig(m, root, kind)
 	else
-		UNITS[kind](m)
+		buildStatic(m, kind, UNITS[kind])
 	end
 	-- cincin emas menandai level 2 dan 3
 	for i = 2, level or 1 do
@@ -204,7 +248,7 @@ function Views.enemy(kind: string): Model
 	if Rigs.LIST[kind] then
 		buildRig(m, root, kind)
 	else
-		ENEMIES[kind](m)
+		buildStatic(m, kind, ENEMIES[kind])
 	end
 	return m
 end

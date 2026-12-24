@@ -10,6 +10,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Views = require(Shared:WaitForChild("Views")) :: any
+local Mesh = require(Shared:WaitForChild("Mesh")) :: any
+Mesh.await("karakter", 15)
 local Anim = require(Shared:WaitForChild("Anim")) :: any
 local Rigs = require(Shared:WaitForChild("Rigs")) :: any
 local Efek = require(Shared:WaitForChild("Efek")) :: any
@@ -306,9 +308,8 @@ end
 local function hideTower(hidden: boolean)
 	if hidden ~= towerHidden then
 		towerHidden = hidden
-		if #towerParts == 0 then
-			findTower()
-		end
+		table.clear(towerParts) -- dicari ulang karena mesh detail bisa datang belakangan
+		findTower()
 		for _, p in towerParts do
 			p.LocalTransparencyModifier = if hidden then 0.93 else 0
 		end

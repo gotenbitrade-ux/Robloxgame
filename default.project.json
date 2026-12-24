@@ -2,34 +2,111 @@
   "name": "MercusuarTerakhir",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
-    "ServerScriptService": { "Server": { "$path": "src/server" } },
-    "StarterPlayer": {
-      "$properties": { "CharacterWalkSpeed": 20 },
-      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
-    "StarterGui": { "$properties": { "ScreenOrientation": "LandscapeSensor" } },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CharacterWalkSpeed": 20
+      },
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
     "Workspace": {
-      "$properties": { "FallenPartsDestroyHeight": -600, "StreamingEnabled": false },
+      "$properties": {
+        "FallenPartsDestroyHeight": -600,
+        "StreamingEnabled": false
+      },
       "TitikMulai": {
         "$className": "SpawnLocation",
         "$properties": {
-          "Anchored": true, "Neutral": true, "Duration": 0,
-          "Position": [-12, 0.05, 30], "Size": [14, 1, 10],
-          "Color": [0.42, 0.29, 0.22], "Material": "WoodPlanks",
-          "TopSurface": "Smooth", "Transparency": 1
+          "Anchored": true,
+          "Neutral": true,
+          "Duration": 0,
+          "Position": [
+            -12,
+            0.05,
+            30
+          ],
+          "Size": [
+            14,
+            1,
+            10
+          ],
+          "Color": [
+            0.42,
+            0.29,
+            0.22
+          ],
+          "Material": "WoodPlanks",
+          "TopSurface": "Smooth",
+          "Transparency": 1
         }
       }
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 16.8, "Brightness": 2.2, "GlobalShadows": true,
-        "Ambient": [0.56, 0.53, 0.66], "OutdoorAmbient": [0.6, 0.57, 0.7],
-        "FogColor": [0.5, 0.45, 0.6], "FogStart": 160, "FogEnd": 560
+        "ClockTime": 16.8,
+        "Brightness": 2.2,
+        "GlobalShadows": true,
+        "Ambient": [
+          0.56,
+          0.53,
+          0.66
+        ],
+        "OutdoorAmbient": [
+          0.6,
+          0.57,
+          0.7
+        ],
+        "FogColor": [
+          0.5,
+          0.45,
+          0.6
+        ],
+        "FogStart": 160,
+        "FogEnd": 560,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.25,
+        "Technology": "Future"
       },
       "Kilau": {
         "$className": "BloomEffect",
-        "$properties": { "Intensity": 0.7, "Size": 22, "Threshold": 1.4 }
+        "$properties": {
+          "Intensity": 0.7,
+          "Size": 22,
+          "Threshold": 1.4
+        }
+      },
+      "Nada": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Saturation": 0.12,
+          "Contrast": 0.1
+        }
+      },
+      "SinarMatahari": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.08,
+          "Spread": 0.7
+        }
       }
     }
   }

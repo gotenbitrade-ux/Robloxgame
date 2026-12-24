@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Sim = require(Shared.Sim)
 local Views = require(Shared.Views)
 local Peta = require(Shared.Peta) :: any
+local Mesh = require(Shared.Mesh) :: any
 
 local TICK = 0.1
 local RESULT_TIME = 10
@@ -40,7 +41,7 @@ local function setMap(id: string)
 	end
 	table.clear(moodParts)
 
-	workspace.Terrain:FillBlock(CFrame.new(30, -14, 0), Vector3.new(1000, 24, 1000), look.floor or Enum.Material.Water)
+	workspace.Terrain:FillBlock(CFrame.new(30, if look.floor then -12 else -14, 0), Vector3.new(1000, 24, 1000), look.floor or Enum.Material.Water)
 	workspace.Terrain.WaterColor = look.water or Color3.fromRGB(44, 110, 130)
 	for name, value in PLAIN_LIGHT do
 		local wanted = look.light[name];
@@ -65,7 +66,15 @@ local function setMap(id: string)
 	local model = Views.world(id) :: Model
 	model.Parent = workspace
 	mapModel = model
+	-- mesh detail menyusul begitu asetnya selesai dimuat
+	task.spawn(function()
+		if Mesh.load(id) and mapModel == model then
+			Mesh.dress(model, id)
+		end
+		Mesh.load(Peta.next(id)) -- siapkan peta berikutnya
+	end)
 end
+task.spawn(Mesh.load, "karakter")
 setMap(Config.MAP)
 
 local remotes = Instance.new("Folder")

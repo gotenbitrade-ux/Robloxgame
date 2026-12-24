@@ -10,7 +10,6 @@ return function(world: Model)
 	local HULL = { rgb(104, 70, 58), rgb(88, 58, 52), rgb(120, 82, 64) }
 	local STEEL, MOSS = rgb(92, 104, 126), { rgb(110, 142, 44), rgb(84, 118, 46) }
 	local ROCK = { rgb(66, 78, 100), rgb(54, 64, 86), rgb(82, 94, 114) }
-	local SEA, SPRAY = rgb(38, 104, 132), rgb(214, 238, 246)
 	local ROPE, BRASS = Hias.ROPE, Hias.BRASS
 
 	Hias.board(world, 0.15, { LIGHT, DARK }, { M.WoodPlanks })
@@ -196,32 +195,14 @@ return function(world: Model)
 	h.box(V(20, 8, 40), CFrame.new(-41, -3, 0), HULL[1], M.WoodPlanks)
 
 	-- laut bergelora
-	local function wave(x: number, z: number, size: number, turn: number)
-		local at = CFrame.new(x, -2.4, z) * CFrame.Angles(0, turn, 0)
-		h.egg(V(size * 0.5, size * 0.42, size * 1.6), at, SEA).Transparency = 0.12
-		h.egg(V(size * 0.24, size * 0.2, size * 1.2), at * CFrame.new(-size * 0.06, size * 0.17, 0), SPRAY).Transparency = 0.25
-		for _ = 1, 5 do
-			local d = size * rnd(0.05, 0.12)
-			h.egg(V(d, d, d), at * CFrame.new(rnd(-0.2, 0.1) * size, size * rnd(0.2, 0.42), rnd(-0.6, 0.6) * size), SPRAY).Transparency = 0.2
-		end
-	end
-	for i = 0, 27 do
-		local a = i / 28 * math.pi * 2
-		local far = if i % 2 == 0 then 1 else 1.5
-		wave(32 + math.cos(a) * 96 * far, math.sin(a) * 62 * far, rnd(12, 24), -a)
-	end
 	for i = 0, 8 do
 		for _, s in { -1, 1 } do
-			h.foam(-34 + i * 14, s * rnd(36, 39), 14, 6, 0.4)
+			h.foam(-34 + i * 14, s * rnd(36, 39), 14, 6, 0.72)
 		end
-	end
-	for _, s in { -1, 1 } do
-		wave(92, 25 * s, 13, 0.7 * s)
-		wave(104, 12 * s, 14, 0.3 * s)
 	end
 	for _, r in { { 132, 62, 14, 26 }, { 150, 84, 18, 34 }, { 112, 78, 10, 18 }, { 140, -70, 16, 28 }, { 60, -104, 18, 30 }, { -40, -92, 16, 26 }, { -112, -20, 20, 34 }, { -96, 50, 15, 24 }, { 20, 104, 18, 28 }, { 160, -14, 14, 20 } } do
 		h.stack(r[1], r[2], r[3], r[4], ROCK)
-		h.foam(r[1], r[2], r[3] * 2.4, r[3] * 2.2, 0.45)
+		h.foam(r[1], r[2], r[3] * 2.4, r[3] * 2.2, 0.72)
 	end
 	-- mercusuar jauh di pulau karang
 	h.drum(9, 28, V(168, -2, 40), ROCK[1], M.Slate)
