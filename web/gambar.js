@@ -953,7 +953,7 @@ export function stepFx(dt) {
     w.x += 72 * dt;
     while (w.last < w.x) {
       w.last += G.D.fx.SWEEP;
-      sparks("sapu", V([w.last, 4.2, w.z]));
+      boom.sapuan(V([w.last, 1, w.z]), w.ke++);
     }
     return w.x < w.end;
   });
@@ -1006,7 +1006,10 @@ export function glow(p, s) {
   }
 }
 export const nanti = (t, f) => late.push({ t, f });
-export const sapu = (z, x, end) => sweeps.push({ z, x, last: x + 2, end });
+export const sapu = (z, x, end) => sweeps.push({ z, x, last: x + 2, end, ke: 0 });
+// apakah titik (x, z) sedang dilewati sapuan Terompet Kabut
+export const tersapu = (x, z) => sweeps.some((w) => Math.abs(w.z - z) < 2 && x < w.x + 12);
+export const embus = (p) => boom.embus(p);
 export const clearFx = () => {
   sweeps = [];
   live = [];
@@ -1160,6 +1163,7 @@ export function selesaiBingkai(k, jarak, fokus) {
     hide = hx * hx + hz * hz < 81;
   for (const m of towerMats) m.opacity += ((hide ? 0.06 : 1) - m.opacity) * k;
   if (hitung++ % MUTU[mutu].s == 0) sun.shadow.needsUpdate = true;
+  boom.isiUdara(HQ.gel);
   if (!G.tanpaGambar) HQ.render(EX[map] || 1);
 }
 
@@ -1214,6 +1218,8 @@ export const jari = (x, y) => {
 export const Vek = T.Vector3;
 
 export const letak = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
+// letak sambil berputar di sekitar tengah badannya (musuh yang terhempas)
+export const letakPutar = (p, rx, ry, rz, tengah = 3) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(p.x, p.y + tengah, p.z).multiply(letak(0, -tengah, 0));
 // lingkaran cahaya yang mengembang: gema Genderang dan mercusuar yang terserang
 export function gema(p, besar, warna) {
   live.push({ g: { shape: "gelang", from: 4, to: besar, life: 0.45, delay: 0, vel: [0, 0, 0], gravity: 0, fade: 0.35 }, p: p.clone(), t: 0, c: RGB(warna) });

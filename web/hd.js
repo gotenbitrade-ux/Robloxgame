@@ -340,13 +340,18 @@ float wv(vec2 p){float t=wt;return wn(p*.10+vec2(t*.22,t*.1))*1.5+wn(p*.27-vec2(
       { t: { value: null }, d: { value: new T.Vector2() } },
     );
   const fin = mk(
-    `uniform sampler2D t,a,b,c;uniform float ex;vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}void main(){vec3 x=texture2D(t,u).rgb;if(!(x.r+x.g+x.b<1e4))x=vec3(.2);x+=(texture2D(a,u).rgb*.5+texture2D(b,u).rgb*.45+texture2D(c,u).rgb*.4)*.55;x=aces(x*ex);float l=dot(x,vec3(.3,.59,.11));x=mix(vec3(l),x,1.12);vec2 v=u-.5;x*=1.-dot(v,v)*.45;gl_FragColor=vec4(mix(x*12.92,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x)),1.);}`,
+    `uniform sampler2D t,a,b,c;uniform float ex,asp;uniform vec4 gel[6];vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}void main(){vec2 g=vec2(0.);
+// gelombang tekanan udara membengkokkan gambar di belakangnya: gel = pusat layar, jari-jari, kuat
+for(int i=0;i<6;i++){vec4 w=gel[i];if(w.w!=0.){vec2 d=(u-w.xy)*vec2(asp,1.);float l=length(d),q=(l-w.z)/max(w.z*.22,.004);g+=d/max(l,1e-4)*w.w*q*exp(-q*q);}}
+vec2 o=clamp(u-g/vec2(asp,1.),0.001,.999);vec3 x=texture2D(t,o).rgb;if(!(x.r+x.g+x.b<1e4))x=vec3(.2);x+=(texture2D(a,u).rgb*.5+texture2D(b,u).rgb*.45+texture2D(c,u).rgb*.4)*.55;x=aces(x*ex);float l=dot(x,vec3(.3,.59,.11));x=mix(vec3(l),x,1.12);vec2 v=u-.5;x*=1.-dot(v,v)*.45;gl_FragColor=vec4(mix(x*12.92,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x)),1.);}`,
     {
       t: { value: main.texture },
       a: { value: bl[0][0].texture },
       b: { value: bl[1][0].texture },
       c: { value: bl[2][0].texture },
       ex: { value: 1 },
+      asp: { value: 1 },
+      gel: { value: [...Array(6)].map(() => new T.Vector4()) },
     },
   );
   const pass = (m, t) => {
@@ -356,6 +361,7 @@ float wv(vec2 p){float t=wt;return wn(p*.10+vec2(t*.22,t*.1))*1.5+wn(p*.27-vec2(
   };
   const size = (w, h) => {
     main.setSize(w, h);
+    fin.uniforms.asp.value = w / h;
     bl.forEach((p, i) => p.forEach((r) => r.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)))));
   };
   const render = (ex) => {
@@ -385,5 +391,5 @@ float wv(vec2 p){float t=wt;return wn(p*.10+vec2(t*.22,t*.1))*1.5+wn(p*.27-vec2(
     fin.uniforms.ex.value = ex;
     pass(fin, null);
   };
-  return { skin, unpack, matOf, setEnv, sea, size, render };
+  return { skin, unpack, matOf, setEnv, sea, size, render, gel: fin.uniforms.gel.value };
 };

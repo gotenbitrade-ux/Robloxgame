@@ -880,18 +880,74 @@ local function shoot(from: Vector3, goal: Vector3)
 end
 
 -- gelombang suara terompet yang menyapu satu jalur
-local sweeps: { { z: number, x: number, last: number } } = {}
+-- Terompet Kabut: kabut bertekanan dari corong ke +X, lalu dinding kabut yang menyapu jalur
+local FOG = ColorSequence.new(Color3.fromRGB(214, 224, 234))
+local function fogEmitter(parent: Instance, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = PARTICLES .. "smoke_main.dds"
+	e.Color = FOG
+	e.EmissionDirection = Enum.NormalId.Right
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-60, 60)
+	e.LightInfluence = 0.8
+	for key, value in props do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	return e
+end
+local function hornBlast(pos: Vector3)
+	local p = orb(pos, 0.2, CREAM)
+	p.Transparency = 1
+	local fog = fogEmitter(p, {
+		Rate = 130, Lifetime = NumberRange.new(0.55, 1.35), Speed = NumberRange.new(40, 85), Drag = 3.6, SpreadAngle = Vector2.new(13, 13),
+		Size = sizes(2, 8), Transparency = fades(0.45, 0.2),
+	})
+	task.delay(0.65, function()
+		fog.Enabled = false
+	end)
+	Debris:AddItem(p, 2.4)
+	for i = 0, 2 do
+		task.delay(i * 0.13, function()
+			burst(pos + Vector3.new(2 + i * 3, 0, 0), 2, 9, 0.3, Color3.fromRGB(236, 242, 250))
+		end)
+	end
+	sparks("tiup", pos)
+	shake = math.max(shake, 0.35)
+end
+local function sweepFog(x: number, z: number): Part
+	local p = orb(Vector3.new(x, 3.6, z), 0.2, CREAM)
+	p.Transparency = 1
+	p.Size = Vector3.new(1, 5, 7)
+	fogEmitter(p, {
+		Rate = 150, Lifetime = NumberRange.new(0.5, 1.15), Speed = NumberRange.new(20, 50), Drag = 3.2, SpreadAngle = Vector2.new(16, 12),
+		Size = sizes(2.6, 7.5), Transparency = fades(0.5, 0.2),
+	})
+	fogEmitter(p, { -- kabut tipis yang tertinggal di jalur
+		Rate = 40, Lifetime = NumberRange.new(1.6, 3), Speed = NumberRange.new(4, 14), Drag = 2.6, SpreadAngle = Vector2.new(20, 10),
+		Size = sizes(2.6, 7), Transparency = fades(0.75, 0.2),
+	})
+	return p
+end
+
+local sweeps: { { z: number, x: number, last: number, part: Part } } = {}
 local SWEEP_END = Views.at(1, Config.SPAWN_X).X
 
 local function stepEffects(dt: number)
 	for i = #sweeps, 1, -1 do
 		local w = sweeps[i]
 		w.x += Config.HORN.speed * 8 * dt
+		w.part.Position = Vector3.new(w.x, 3.6, w.z)
+		shake = math.max(shake, 0.08)
 		while w.last < w.x do
 			w.last += Efek.SWEEP_GAP
 			sparks("sapu", Vector3.new(w.last, 4.2, w.z))
 		end
 		if w.x > SWEEP_END then
+			for _, e in w.part:GetChildren() do
+				(e :: ParticleEmitter).Enabled = false
+			end
+			Debris:AddItem(w.part, 3)
 			table.remove(sweeps, i)
 		end
 	end
@@ -1066,8 +1122,8 @@ local function playEvent(e: any)
 		local horn = horns[e.lane]
 		Anim.play(horn.anim, "aksi")
 		local m = Rigs.LIST.Terompet.muzzle
-		sparks("tiup", horn.base.Position + Vector3.new(m[1], m[2], m[3]))
-		table.insert(sweeps, { z = pos.Z, x = -6, last = -4 })
+		hornBlast(horn.base.Position + Vector3.new(m[1], m[2], m[3]))
+		table.insert(sweeps, { z = pos.Z, x = -6, last = -4, part = sweepFog(-6, pos.Z) })
 		say("Terompet Kabut menyelamatkan jalur " .. e.lane .. "!", AMBER)
 	elseif e.t == "hancur" then
 		if fallen[e.lane * 100 + e.x] then

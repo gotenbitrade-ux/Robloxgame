@@ -7,11 +7,11 @@ export type Grain = {
 	life: number, color: { number }, delay: number, shape: string, fade: number,
 }
 
-local EMAS, KORAL, KREM = { 255, 190, 70 }, { 255, 108, 74 }, { 255, 244, 206 }
-local TOSKA, UNGU, MERAH_MUDA = { 92, 226, 214 }, { 176, 140, 255 }, { 255, 130, 180 }
+local EMAS, KREM = { 255, 190, 70 }, { 255, 244, 206 }
+local UNGU = { 176, 140, 255 }
 local ASAP, KELP, KAYU = { 214, 204, 214 }, { 40, 130, 92 }, { 150, 104, 72 }
+local AIR = { 214, 232, 244 }
 local ARANG = { 44, 38, 38 }
-local PESTA = { EMAS, KORAL, TOSKA, UNGU, MERAH_MUDA, KREM }
 
 local TAU = math.pi * 2
 local function rnd(a: number, b: number): number
@@ -103,25 +103,23 @@ local RECIPES: { [string]: () -> { Grain } } = {
 		return list
 	end,
 	-- tiupan terompet kabut di mulut corong
+	-- titik air yang terlempar dari corong; kabutnya digambar tiap platform
 	tiup = function()
 		local list, add = maker()
-		for i = 0, 3 do
-			add({ from = 2.5, to = 9 + i, vel = { 14, 0, 0 }, life = 0.5, color = if i % 2 == 0 then EMAS else KREM, shape = "cincin", fade = 0.5, delay = i * 0.12 })
+		for _ = 1, 12 do
+			add({ vel = { rnd(30, 60), rnd(-2, 10), rnd(-10, 10) }, gravity = 28, from = rnd(0.12, 0.25), life = rnd(0.3, 0.6), color = AIR })
 		end
-		spray(add, 10, 10, 14, PESTA, 0.9, 0.7, 30)
 		return list
 	end,
-	-- satu potong gelombang suara yang menyapu jalur
+	-- titik air dan debu yang terangkat saat kabut menyapu jalur
 	sapu = function()
 		local list, add = maker()
-		add({ from = 3.5, to = 9, life = 0.45, color = ({ EMAS, KORAL, TOSKA })[math.random(1, 3)], shape = "cincin", fade = 0.35 })
-		for i = 1, 5 do
+		for i = 1, 4 do
 			add({
-				vel = { rnd(4, 14), rnd(6, 18), rnd(-9, 9) }, gravity = 36, from = rnd(0.6, 1.1), life = rnd(0.4, 0.7),
-				color = if i % 2 == 0 then TOSKA else KREM,
+				pos = { 0, -2.5, rnd(-3.4, 3.4) }, vel = { rnd(26, 52), rnd(6, 20), rnd(-7, 7) }, gravity = 40,
+				from = rnd(0.14, 0.3), life = rnd(0.3, 0.65), color = if i == 1 then { 190, 156, 122 } else AIR,
 			})
 		end
-		add({ pos = { 0, -1.5, 0 }, vel = { 3, 2, rnd(-3, 3) }, from = 1.5, to = 3.5, life = 0.6, color = ASAP, fade = 0.7 })
 		return list
 	end,
 }

@@ -50,7 +50,7 @@ v.xy+=q;y=iP.y+q.y*.8;gl_Position=projectionMatrix*v;}`,
 vec3 api(float t){vec3 m=mix(vec3(.16,.012,.0),vec3(1.5,.20,.015),smoothstep(.12,.42,t));m=mix(m,vec3(2.7,.80,.09),smoothstep(.40,.80,t));return mix(m,vec3(3.6,2.3,.95),smoothstep(.85,1.35,t));}
 void main(){float r=length(u);if(r>1.)discard;
 if(b.x>1.5){float g=pow(1.-r,2.2);gl_FragColor=vec4(vec3(3.4,2.5,1.5)*g*b.z,0.);return;}
-if(b.x>.5){float g=(1.-abs(u.x))*smoothstep(1.,.2,abs(u.y));gl_FragColor=vec4(api(b.y)*2.2*g*b.z,0.);return;}
+if(b.x>.5){float g=(1.-abs(u.x))*smoothstep(1.,.2,abs(u.y));if(b.y<0.){gl_FragColor=vec4(c*1.5*g*b.z,g*b.z*.55);return;}gl_FragColor=vec4(api(b.y)*2.2*g*b.z,0.);return;}
 float k=a.z;vec2 o=vec2(a.w*7.13,a.w*3.71);
 float p=texture2D(n,u*.21+o+vec2(0.,-k*.10)).r,q=texture2D(n,u*.52-o+vec2(k*.07,-k*.16)).r,f=p*.62+q*.38;
 float d=1.-r*r*.95+(f-.62)*1.5;float e=mix(.12,.78,k*k*k);float w=smoothstep(e,e+.42,d)*smoothstep(1.,.72,r);
@@ -118,10 +118,66 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
       puing.push({ p: p.clone(), v: new T.Vector3(Math.cos(a) * v, b * acak(2.4, 4), Math.sin(a) * v), t: 0, ekor: 0, c: asap, b });
     }
     const k = ambilNoda(true), h = ambilNoda(false);
+    tekan(p, new T.Vector3(), b * 0.2, b * 1.9, 0.38, 0.16);
     Object.assign(k, { sisa: 0.32, lama: 0.32, besar: b * 1.55 }); k.m.position.copy(dasar).setY(lantaiY + 0.22);
     Object.assign(h, { sisa: R.hangus, lama: R.hangus, besar: b * 0.8 }); h.m.position.copy(dasar).setY(lantaiY + 0.12); h.m.material.uniforms.s.value = Math.random() * 9;
     lampu.position.copy(p).y += b * 0.35; terang = Math.max(terang, b);
     getar = Math.max(getar, b / 14);
+  }
+
+  // Gelombang tekanan: cincin udara yang membengkokkan gambar di belakangnya (lihat HQ.gel)
+  let udara = [];
+  const tekan = (p, v, dari, ke, umur, kuat, tunda = 0) => { if (udara.length < 24) udara.push({ p: p.clone(), v, dari, ke, umur, kuat, t: -tunda }); };
+  const kanan = new T.Vector3(), pusat = new T.Vector3(), tepi = new T.Vector3();
+  function isiUdara(gel) {
+    kanan.setFromMatrixColumn(cam.matrixWorld, 1);
+    const hidup = udara.filter((g) => g.t >= 0).slice(-gel.length);
+    gel.forEach((w, i) => {
+      const g = hidup[i];
+      if (!g) return w.set(0, 0, 0, 0);
+      const k = g.t / g.umur, r = g.dari + (g.ke - g.dari) * (1 - (1 - k) ** 2);
+      pusat.copy(g.p).project(cam);
+      if (pusat.z > 1) return w.set(0, 0, 0, 0);
+      tepi.copy(g.p).addScaledVector(kanan, r).project(cam);
+      const besar = Math.hypot(tepi.x - pusat.x, tepi.y - pusat.y) / 2;
+      w.set((pusat.x + 1) / 2, (pusat.y + 1) / 2, besar, g.kuat * besar * (1 - k) ** 1.4);
+    });
+  }
+
+  // Terompet Kabut: kabut bertekanan menyembur dari corong ke +x selama sekitar 0,65 detik, bersama titik-titik air.
+  const KABUT = new T.Color(0.66, 0.73, 0.80), AIR = new T.Color(0.75, 0.86, 0.95), semburan = [];
+  function embus(p) {
+    semburan.push({ p: p.clone(), t: 0, utang: 0 });
+    for (let i = 0; i < 4; i++) tekan(p, new T.Vector3(46, 0, 0), 1.4, 8.5, 0.5, 0.12, 0.12 + i * 0.13);
+    // kabut menyusut masuk ke corong sesaat sebelum meledak keluar
+    for (let i = 0; i < 9; i++) { const a = acak(0, 6.28); tambah({ p: p.clone().add(new T.Vector3(acak(1.5, 3.5), Math.cos(a) * 2.6, Math.sin(a) * 2.6)), v: new T.Vector3(-13, -Math.cos(a) * 14, -Math.sin(a) * 14), dari: 0.7, ke: 0.35, umur: 0.2, seret: 1.5, c: KABUT, pekat: 0.3 }); }
+  }
+  function langkahSembur(dt) {
+    for (let i = semburan.length - 1; i >= 0; i--) {
+      const g = semburan[i]; g.t += dt;
+      if (g.t > 0.82) { semburan.splice(i, 1); continue; }
+      if (g.t < 0.14) continue;
+      const kuat = 1 - Math.max(0, g.t - 0.5) / 0.32;
+      getar = Math.max(getar, 0.13 * kuat);
+      for (g.utang += dt * 120 * hemat(1) * (0.35 + 0.65 * kuat); g.utang > 1; g.utang--) {
+        const a = acak(0, 6.28), s = Math.sqrt(Math.random()), c = Math.cos(a) * s, d = Math.sin(a) * s;
+        // inti semburan cepat dan sempit, tepinya mengembang dan bergulung
+        tambah({ p: g.p.clone().add(new T.Vector3(acak(-1.4, 1.6), c * 1.25, d * 1.25)), v: new T.Vector3((78 - 34 * s) * (0.45 + 0.55 * kuat) * acak(0.8, 1.15), c * 13, d * 13), dari: 1.15, ke: acak(2.4, 4.2), umur: acak(0.55, 1.35), seret: 3.6, naik: acak(0, 0.35), c: KABUT, pekat: 0.42, sigap: 60 });
+        if (Math.random() < 0.3) tambah({ p: g.p.clone().add(new T.Vector3(acak(-1.2, 0.2), c * 0.9, d * 0.9)), v: new T.Vector3(acak(14, 30), c * 5, d * 5), dari: 0.9, ke: acak(1.6, 2.4), umur: acak(0.16, 0.3), seret: 2, c: KABUT, pekat: 0.5 * kuat, sigap: 60 });
+        if (Math.random() < 0.55) tambah({ jenis: 1, panas: -1, p: g.p.clone().add(new T.Vector3(0.5, c, d)), v: new T.Vector3(acak(50, 95) * (0.4 + 0.6 * kuat), c * 16 + 3, d * 16), dari: acak(0.04, 0.09), ke: 0.03, umur: acak(0.25, 0.6), seret: 2, jatuh: 28, c: AIR, pekat: 1, panjang: 0.02 });
+      }
+    }
+  }
+  // satu potong dinding kabut yang menyapu jalur di titik p (lantai); dipanggil berurutan sepanjang jalur
+  function sapuan(p, ke) {
+    const f = hemat(1), n = (x) => Math.max(1, Math.round(x * f));
+    for (let i = 0, m = n(5); i < m; i++) { const z = acak(-1, 1), y = acak(0.6, 6.4); tambah({ p: new T.Vector3(p.x + acak(-1.6, 1.2), y, p.z + z * 3.4), v: new T.Vector3(acak(26, 62), acak(-2, 9), z * acak(1, 9)), dari: 1.2, ke: acak(2.4, 4), umur: acak(0.5, 1.15), seret: 3.2, naik: acak(0, 0.4), c: KABUT, pekat: 0.4 }); }
+    // gulungan rendah yang tertinggal di lantai
+    for (let i = 0, m = n(2); i < m; i++) { const z = acak(-1, 1); tambah({ p: new T.Vector3(p.x + acak(-1.5, 1.5), acak(1.6, 2.4), p.z + z * 3.6), v: new T.Vector3(acak(8, 20), 0, z * 5), dari: 1.2, ke: acak(2.6, 3.8), umur: acak(1.6, 3), seret: 2.6, naik: 0.05, c: KABUT, pekat: 0.24 }); }
+    // air dan debu terangkat dari lantai
+    for (let i = 0, m = n(5); i < m; i++) { const z = acak(-1, 1); tambah({ jenis: 1, panas: -1, p: new T.Vector3(p.x, acak(1.1, 3), p.z + z * 3.6), v: new T.Vector3(acak(30, 75), acak(4, 22), z * 9), dari: acak(0.05, 0.1), ke: 0.03, umur: acak(0.3, 0.75), seret: 1.6, jatuh: 40, c: Math.random() < 0.3 ? DEBU : AIR, panjang: 0.022 }); }
+    if (ke % 4 == 0) tekan(new T.Vector3(p.x + 3, 4.4, p.z), new T.Vector3(52, 0, 0), 2.6, 7, 0.32, 0.09);
+    getar = Math.max(getar, 0.08);
   }
 
   // Tembakan meriam ke arah +x: kilat dan semburan api di moncong, asap mesiu yang tertinggal, dan bunga api.
@@ -175,6 +231,8 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
   }
   const mata = new T.Vector3();
   function langkah(dt) {
+    langkahSembur(dt);
+    udara = udara.filter((g) => { g.t += dt; if (g.t > 0) g.p.addScaledVector(g.v, dt); return g.t < g.umur; });
     terang *= Math.exp(-7 * dt); lampu.intensity = terang > 0.05 ? terang * 170 * acak(0.85, 1.1) : 0;
     getar *= Math.exp(-6.5 * dt);
     puing = puing.filter((g) => {
@@ -198,13 +256,13 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     const urut = isi.filter((o) => o.t >= 0); for (const o of urut) o.j = o.p.distanceToSquared(mata) + (o.jenis ? -4 : 0); urut.sort((a, b) => b.j - a.j);
     urut.forEach((o, i) => {
       const k = o.t / o.umur, z = o.dari + (o.ke - o.dari) * (1 - (1 - k) ** (o.jenis ? 2 : 3.2));
-      const panas = o.jenis == 1 ? o.panas * (1 - k * 0.75) : o.panas * (1 - k) ** 3.1;
-      const pekat = o.jenis == 2 ? (1 - k) ** 2 : o.jenis == 1 ? 1 - k * k : o.pekat * Math.min(1, k * 14) * (1 - k * k * 0.7);
+      const panas = o.jenis == 1 ? (o.panas < 0 ? -1 : o.panas * (1 - k * 0.75)) : o.panas * (1 - k) ** 3.1;
+      const pekat = o.jenis == 2 ? (1 - k) ** 2 : o.jenis == 1 ? (1 - k * k) * (o.panas < 0 ? 0.8 : 1) : o.pekat * Math.min(1, k * (o.sigap || 14)) * (1 - k * k * 0.7);
       aP.setXYZ(i, o.p.x, o.p.y, o.p.z); aA.setXYZW(i, z, o.r, k, o.b); aB.setXYZW(i, o.jenis, panas, pekat, o.panjang || 0); aC.setXYZ(i, o.c.r, o.c.g, o.c.b); aV.setXYZ(i, o.v.x, o.v.y, o.v.z);
     });
     geo.instanceCount = urut.length; awan.visible = urut.length > 0;
     for (const a of [aP, aA, aB, aC, aV]) a.needsUpdate = true;
   }
-  const bersih = () => { isi = []; puing = []; terang = getar = 0; for (const x of noda) { x.sisa = 0; x.m.visible = false; } };
-  return { meledak, debuBatu, tembak, ekor, hantam, percik, langkah, bersih, getar: () => getar };
+  const bersih = () => { isi = []; udara = []; semburan.length = 0; puing = []; terang = getar = 0; for (const x of noda) { x.sisa = 0; x.m.visible = false; } };
+  return { meledak, embus, sapuan, isiUdara, debuBatu, tembak, ekor, hantam, percik, langkah, bersih, getar: () => getar };
 }
