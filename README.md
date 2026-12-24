@@ -27,7 +27,9 @@ Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place koson
 
 - `src/shared/Config.luau`: semua angka keseimbangan
 - `src/shared/Sim.luau`: aturan permainan
-- `src/shared/Views.luau`: bentuk 3D
+- `src/shared/Views.luau`: bentuk penjaga dan musuh
+- `src/shared/Peta.luau`: semua peta; pilih lewat `Config.MAP` (`Teras` atau `Dermaga`)
+- `src/shared/Kit.luau`: alat menyusun bentuk
 - `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi (Lentera, Kepiting Meriam, Monster Rumput Laut)
 - `src/shared/Anim.luau`: gerakan tiap karakter
 - `src/shared/Efek.luau`: percikan tembakan, ledakan, dan jejak peluru

@@ -6,9 +6,10 @@ Kamera.FOV = 45
 Kamera.MIN_PITCH, Kamera.MAX_PITCH = 8, 85
 Kamera.MIN_ZOOM, Kamera.MAX_ZOOM = 0.35, 1.6
 Kamera.SPIN = 14 -- derajat per detik
-Kamera.TOWER = { -13, 0 } -- posisi mercusuar (x, z)
 
 Kamera.VIEWS = {
+	-- dari belakang penjaga menghadap laut
+	penjaga = { yaw = -90, pitch = 21, focus = { 27, 0, 0 }, distance = 68, fov = 60, wide = 1.25 },
 	atas = { yaw = 0, pitch = 57, focus = { 28, 0, 6 } },
 	putar = { yaw = 0, pitch = 30, focus = { 28, 0, 0 }, spin = true },
 	-- mengikuti musuh terdepan; focus dipakai bila belum ada musuh
@@ -33,8 +34,7 @@ function Kamera.turn(a: number, b: number): number
 end
 
 -- true bila mercusuar berada di antara kamera dan titik yang dilihat
-function Kamera.blocked(ex: number, ez: number, fx: number, fz: number): boolean
-	local tx, tz = Kamera.TOWER[1], Kamera.TOWER[2]
+function Kamera.blocked(ex: number, ez: number, fx: number, fz: number, tx: number, tz: number): boolean
 	local dx, dz = fx - ex, fz - ez
 	local len = dx * dx + dz * dz
 	if len < 1 then

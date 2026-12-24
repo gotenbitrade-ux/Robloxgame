@@ -61,7 +61,7 @@ for name, v in Kamera.VIEWS do
 end
 check((Kamera.eye(Kamera.VIEWS.depan.yaw, 0, 1)) < -0.99 and (Kamera.eye(Kamera.VIEWS.belakang.yaw, 0, 1)) > 0.99, "sisi kamera")
 check(Kamera.turn(350, 10) == 20 and Kamera.turn(10, 350) == -20, "putaran terpendek")
-check(Kamera.blocked(-60, 0, 28, 0) and not Kamera.blocked(28, 90, 28, 0), "mercusuar menghalangi")
+check(Kamera.blocked(-60, 0, 28, 0, -13, 0) and not Kamera.blocked(28, 90, 28, 0, -13, 0), "mercusuar menghalangi")
 
 local p = Anim.new("Ubur")
 for _ = 1, 60 do Anim.step(p, 1 / 60) end

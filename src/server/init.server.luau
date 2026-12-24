@@ -8,13 +8,43 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Sim = require(Shared.Sim)
 local Views = require(Shared.Views)
+local Peta = require(Shared.Peta) :: any
 
 local TICK = 0.1
 local RESULT_TIME = 10
 local ACTION_GAP = 0.08
 
 workspace.Terrain:FillBlock(CFrame.new(30, -14, 0), Vector3.new(1000, 24, 1000), Enum.Material.Water)
-Views.world().Parent = workspace
+Views.world(Config.MAP).Parent = workspace
+
+-- suasana sesuai peta
+do
+	local Lighting = game:GetService("Lighting")
+	local look = Peta.LIST[Config.MAP]
+	for name, value in look.light do
+		(Lighting :: any)[name] = value
+	end
+	-- matahari Teras harus rendah di atas laut (+X), di belakang musuh
+	if Config.MAP == "Teras" and Lighting:GetSunDirection().X < 0 then
+		Lighting.ClockTime = 24 - Lighting.ClockTime
+	end
+	local function add(class: string, props: any, parent: Instance)
+		local o = Instance.new(class) :: any
+		for name, value in props do
+			o[name] = value
+		end
+		o.Parent = parent
+	end
+	if look.air then
+		add("Atmosphere", look.air, Lighting)
+	end
+	if look.clouds then
+		add("Clouds", look.clouds, workspace.Terrain)
+	end
+	if look.water then
+		workspace.Terrain.WaterColor = look.water
+	end
+end
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"

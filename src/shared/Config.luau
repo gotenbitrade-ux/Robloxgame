@@ -2,6 +2,7 @@
 -- Jarak dan kecepatan memakai satuan "petak".
 local Config = {}
 
+Config.MAP = "Teras" -- nama peta di Peta.luau: "Teras" atau "Dermaga"
 Config.LANES = 5
 Config.COLS = 9
 Config.CORE_HP = 100

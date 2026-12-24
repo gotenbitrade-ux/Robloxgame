@@ -14,6 +14,8 @@ local Anim = require(Shared:WaitForChild("Anim")) :: any
 local Rigs = require(Shared:WaitForChild("Rigs")) :: any
 local Efek = require(Shared:WaitForChild("Efek")) :: any
 local Kamera = require(Shared:WaitForChild("Kamera")) :: any
+local Peta = require(Shared:WaitForChild("Peta")) :: any
+local TOWER = Peta.LIST[Config.MAP].tower
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 local actionEvent = remotes:WaitForChild("Action") :: RemoteEvent
@@ -221,7 +223,7 @@ end
 
 -- kamera memutar: seret untuk berputar 360 derajat, cubit atau roda tetikus untuk mendekat
 local cam = { view = "atas", yaw = 0, pitch = 57, zoom = 1, focus = Vector3.new(28, 0, 6) }
-local shown = { yaw = 0, pitch = 57, distance = 120, focus = Vector3.new(28, 0, 6) } -- yang sedang terlihat, menyusul cam dengan halus
+local shown = { yaw = 0, pitch = 57, distance = 120, fov = Kamera.FOV, focus = Vector3.new(28, 0, 6) } -- yang sedang terlihat, menyusul cam dengan halus
 local spinning = false
 local viewButtons: { [string]: TextButton } = {}
 
@@ -250,8 +252,8 @@ local function chooseView(name: string)
 	markViews()
 end
 
-for i, item in { { "atas", "Atas" }, { "putar", "Putar 360°" }, { "depan", "Depan musuh" }, { "belakang", "Belakang musuh" } } do
-	local b = button(item[2], UDim2.new(0, 124, 0, 36), UDim2.new(0, 8, 0, 56 + (i - 1) * 41), Vector2.zero)
+for i, item in { { "atas", "Atas" }, { "penjaga", "Hadap laut" }, { "putar", "Putar 360°" }, { "depan", "Depan musuh" }, { "belakang", "Belakang musuh" } } do
+	local b = button(item[2], UDim2.new(0, 124, 0, 32), UDim2.new(0, 8, 0, 54 + (i - 1) * 36), Vector2.zero)
 	b.Activated:Connect(function()
 		chooseView(item[1])
 	end)
@@ -286,7 +288,7 @@ local function findTower()
 	end
 	for _, d in map:GetDescendants() do
 		if d:IsA("BasePart") and d.Name ~= "Petak" then
-			local flat = Vector2.new(d.Position.X - Kamera.TOWER[1], d.Position.Z - Kamera.TOWER[2])
+			local flat = Vector2.new(d.Position.X - TOWER[1], d.Position.Z - TOWER[2])
 			local own = d:FindFirstAncestor("Mercusuar") ~= nil
 			if own or (d:FindFirstAncestor("Hiasan") and flat.Magnitude < 5.5) then
 				d.CanQuery = false
@@ -302,7 +304,7 @@ local function hideTower(hidden: boolean)
 			findTower()
 		end
 		for _, p in towerParts do
-			p.LocalTransparencyModifier = if hidden then 0.85 else 0
+			p.LocalTransparencyModifier = if hidden then 0.93 else 0
 		end
 	end
 end
@@ -314,7 +316,6 @@ local function placeCamera(dt: number, target: Vector3?)
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = Kamera.FOV
 	if spinning then
 		cam.yaw += Kamera.SPIN * dt
 	end
@@ -323,16 +324,19 @@ local function placeCamera(dt: number, target: Vector3?)
 		cam.focus = target + Vector3.new(0, 3, 0)
 	end
 	local screen = camera.ViewportSize
-	local distance = (v.distance or Kamera.fit(screen.X / math.max(screen.Y, 1))) * cam.zoom
+	local aspect = screen.X / math.max(screen.Y, 1)
+	local distance = (v.distance or Kamera.fit(aspect)) * math.max(1, (v.wide or 0) / aspect) * cam.zoom
 	local k = 1 - math.exp(-6 * dt)
 	shown.yaw += (cam.yaw - shown.yaw) * k
+	shown.fov += ((v.fov or Kamera.FOV) - shown.fov) * k
+	camera.FieldOfView = shown.fov
 	shown.pitch += (cam.pitch - shown.pitch) * k
 	shown.distance += (distance - shown.distance) * k
 	shown.focus = shown.focus:Lerp(cam.focus, 1 - math.exp(-3.5 * dt))
 	local x, y, z = Kamera.eye(shown.yaw, shown.pitch, shown.distance)
 	local eye = shown.focus + Vector3.new(x, y, z)
 	camera.CFrame = CFrame.lookAt(eye, shown.focus)
-	hideTower(Kamera.blocked(eye.X, eye.Z, shown.focus.X, shown.focus.Z))
+	hideTower(Kamera.blocked(eye.X, eye.Z, shown.focus.X, shown.focus.Z, TOWER[1], TOWER[2]))
 end
 
 -- daftar pemain bawaan menutupi tombol, jadi rekor ditampilkan sendiri
