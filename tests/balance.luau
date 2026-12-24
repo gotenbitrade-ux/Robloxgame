@@ -22,6 +22,37 @@ do
 	s.players.a = 10; check(not s:place("a", "Meriam", 2, 2), "uang kurang")
 end
 
+-- satu musuh di jalur 1, tanpa gelombang lain
+local function duel(kind, x)
+	local s = Sim.new(Config); s:addPlayer("a"); s.players.a = 1000
+	s.phase, s.wave, s.queue, s.spawnTimer = "wave", 1, { "Ubur" }, 1e9
+	s:_spawn(kind, 1, x)
+	local _, e = next(s.enemies)
+	return s, e
+end
+local function wait(s, seconds) for _ = 1, seconds * 10 do s:step(0.1) end end
+do -- Landak Laut
+	local s, e = duel("Kepiting", 9)
+	check(s:place("a", "Landak", 1, 3), "pasang ranjau"); local mine = s.grid[103]
+	check(not mine.armed, "ranjau belum siap"); check(not s:upgrade("a", 1, 3), "ranjau tidak bisa naik level")
+	wait(s, 10.2); check(mine.armed, "ranjau siap"); check(s.grid[103] == mine and s.enemies[e.id], "belum meledak")
+	wait(s, 25); check(s.grid[103] == nil and not s.enemies[e.id], "ranjau meledak dan musuh kalah")
+	local s2, e2 = duel("Ubur", 3.6)
+	s2:place("a", "Landak", 1, 3); wait(s2, 6)
+	check(s2.grid[103] == nil and s2.enemies[e2.id], "ranjau yang belum siap bisa dimakan")
+end
+do -- Terompet Kabut
+	local s, e = duel("Kepiting", 1)
+	s:_spawn("Ubur", 1, 8); s:_spawn("Ubur", 2, 8)
+	wait(s, 6); check(not s.horns[1] and s.horns[2], "terompet jalur 1 terpakai")
+	check(s.coreHp == Config.CORE_HP and not s.enemies[e.id], "mercusuar selamat")
+	local left = 0; for _, o in s.enemies do left += 1; check(o.lane == 2, "hanya jalur 1 yang disapu") end
+	check(left == 1, "jalur lain tidak kena")
+	s:_spawn("Ubur", 1, 0.6); wait(s, 2); check(s.coreHp < Config.CORE_HP, "terompet hanya sekali")
+	local b, boss = duel("Gurita", 0.6)
+	wait(b, 4); check(b.coreHp < Config.CORE_HP and not b.enemies[boss.id], "bos tetap bisa menembus")
+end
+
 local function run(seed, bot, players)
 	math.randomseed(seed)
 	local s = Sim.new(Config)

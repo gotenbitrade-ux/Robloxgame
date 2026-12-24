@@ -5,6 +5,7 @@ Sim.__index = Sim
 export type Unit = {
 	id: number, kind: string, lane: number, col: number, owner: any,
 	hp: number, maxHp: number, level: number, timer: number, spent: number,
+	armed: boolean, -- ranjau sudah siap
 }
 export type Enemy = {
 	id: number, kind: string, lane: number, x: number,
@@ -26,6 +27,11 @@ function Sim.new(config: any, seed: number?)
 	self.unitVersion = 0
 	self.sentVersion = -1
 	self.coreHp = config.CORE_HP
+	self.horns = {} :: { boolean } -- true = masih bisa ditiup
+	for lane = 1, config.LANES do
+		self.horns[lane] = true
+	end
+	self.sweeps = {} :: { { lane: number, x: number, hit: { [number]: boolean } } }
 	self.wave = 0
 	self.phase = "prep" -- prep | wave | win | lose
 	self.timer = config.FIRST_PREP
@@ -116,7 +122,7 @@ function Sim.place(self: SimT, pid: any, kind: any, lane: any, col: any): (boole
 	local unit: Unit = {
 		id = self:_id(), kind = kind, lane = lane, col = col, owner = pid,
 		hp = def.hp, maxHp = def.hp, level = 1,
-		timer = def.fuse or (def.every and def.every * 0.6) or 0, spent = def.cost,
+		timer = def.fuse or (def.every and def.every * 0.6) or 0, spent = def.cost, armed = false,
 	}
 	self.units[unit.id] = unit
 	self.grid[key(lane, col)] = unit
@@ -133,8 +139,8 @@ function Sim.upgrade(self: SimT, pid: any, lane: any, col: any): (boolean, strin
 	if not unit then
 		return false, "Pilih penjaga dulu"
 	end
-	if unit.kind == "KembangApi" then
-		return false, "Kembang Api tidak bisa dinaikkan"
+	if self.config.UNITS[unit.kind].once then
+		return false, "Penjaga sekali pakai tidak bisa dinaikkan"
 	end
 	if unit.level >= self.config.MAX_LEVEL then
 		return false, "Sudah level tertinggi"
@@ -245,6 +251,28 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 			self.players[unit.owner] = receiver + amount
 			self:_emit({ t = "bara", lane = unit.lane, x = unit.col, n = amount })
 		end
+	elseif unit.kind == "Landak" then
+		unit.timer = 0
+		if not unit.armed then
+			unit.armed = true
+			self.unitVersion += 1
+		end
+		local hits: { Enemy } = {}
+		local set = false
+		for _, enemy in self.enemies do
+			local far = math.abs(enemy.x - unit.col)
+			if enemy.lane == unit.lane and far <= def.radius then
+				table.insert(hits, enemy)
+				set = set or far <= def.trigger
+			end
+		end
+		if set then
+			self:_removeUnit(unit)
+			self:_emit({ t = "ranjau", lane = unit.lane, x = unit.col, id = unit.id })
+			for _, enemy in hits do
+				self:_hurt(enemy, def.damage)
+			end
+		end
 	elseif unit.kind == "Meriam" then
 		local target: Enemy? = nil
 		for _, enemy in self.enemies do
@@ -328,10 +356,37 @@ function Sim._stepEnemy(self: SimT, enemy: Enemy, dt: number)
 		return
 	end
 	enemy.x -= def.speed * rate * dt
+	if enemy.x <= self.config.GOAL_X and self.horns[enemy.lane] then
+		self.horns[enemy.lane] = false
+		table.insert(self.sweeps, { lane = enemy.lane, x = 0, hit = {} })
+		self:_emit({ t = "tiup", lane = enemy.lane, x = 0 })
+	end
 	if enemy.x <= self.config.GOAL_X then
+		for _, sweep in self.sweeps do
+			if sweep.lane == enemy.lane and not sweep.hit[enemy.id] then
+				return -- gelombang suara sedang menuju musuh ini
+			end
+		end
 		self.enemies[enemy.id] = nil
 		self.coreHp = math.max(self.coreHp - def.core, 0)
 		self:_emit({ t = "kena", lane = enemy.lane, x = enemy.x })
+	end
+end
+
+-- gelombang suara terompet berjalan dari pangkal ke ujung jalur
+function Sim._stepSweeps(self: SimT, dt: number)
+	for i = #self.sweeps, 1, -1 do
+		local sweep = self.sweeps[i]
+		sweep.x += self.config.HORN.speed * dt
+		for _, enemy in table.clone(self.enemies) do
+			if enemy.lane == sweep.lane and enemy.x <= sweep.x and not sweep.hit[enemy.id] then
+				sweep.hit[enemy.id] = true
+				self:_hurt(enemy, self.config.HORN.damage)
+			end
+		end
+		if sweep.x > self.config.SPAWN_X + 0.5 then
+			table.remove(self.sweeps, i)
+		end
 	end
 end
 
@@ -372,6 +427,8 @@ function Sim.step(self: SimT, dt: number)
 			self:_stepEnemy(enemy, dt)
 		end
 	end
+
+	self:_stepSweeps(dt)
 
 	if self.coreHp <= 0 then
 		self.phase = "lose"

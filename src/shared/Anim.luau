@@ -163,7 +163,179 @@ local function landing(idle: (number) -> Pose): (number) -> Pose
 	end
 end
 
+---------------------------------------------------------------- landak laut
+local BURIED = -1.9
+local function mineSleep(t: number): Pose
+	local w = t * TAU / 2
+	return {
+		badan = { 0, BURIED + sin(w) * 0.1, 0, sin(w) * 0.03, 0, 0 },
+		ujung = { 0, 0, 0, 0, 0, 0, 0.35 },
+		mata = { 0, 0, 0, 0, 0, 0, 0.3 },
+	}
+end
+local function minePlace(t: number): Pose
+	local pose = mineSleep(0)
+	local dig = smooth(t, 0.25, 0.7)
+	pose.badan = { 0, drop(t) + BURIED * dig, 0, 0, sin(t * 40) * 0.35 * pulse(t, 0.22, 0.35, 0.7), 0 }
+	return pose
+end
+local function mineWake(t: number): Pose
+	local up = smooth(t, 0.05, 0.3)
+	return {
+		badan = { 0, BURIED * (1 - up) + pulse(t, 0.15, 0.3, 0.5) * 0.9, 0, 0, sin(t * 45) * 0.25 * (1 - up), 0 },
+		duri = { 0, 0, 0, 0, 0, 0, 1 + pulse(t, 0.15, 0.32, 0.5) * 0.2 },
+		ujung = { 0, 0, 0, 0, 0, 0, 0.35 + up * 0.65 },
+		mata = { 0, 0, 0, 0, 0, 0, 0.3 + up * 0.7 },
+	}
+end
+local function mineReady(t: number): Pose
+	local w = t * TAU / 1.2
+	return {
+		badan = { 0, sin(w) * 0.08, 0, 0, sin(w) * 0.12, 0 },
+		duri = { 0, 0, 0, 0, 0, 0, 1 + sin(w * 2) * 0.03 },
+		ujung = { 0, 0, 0, 0, 0, 0, 1.15 + sin(w) * 0.45 },
+		mata = { 0, 0, 0, 0, 0, 0, 1 },
+	}
+end
+local function minePop(t: number): Pose
+	local squat, leap = pulse(t, 0, 0.08, 0.14), smooth(t, 0.1, 0.3)
+	return {
+		badan = { 0, -squat * 0.7 + leap * 2.4, 0, 0, leap * 3, 0 },
+		duri = { 0, 0, 0, 0, 0, 0, 1 - squat * 0.15 + leap * 0.5 },
+		ujung = { 0, 0, 0, 0, 0, 0, 1 + leap * 1.4 },
+		mata = { 0, 0, 0, 0, 0, 0, 1 + leap * 0.2 },
+	}
+end
+
+---------------------------------------------------------------- batu kantuk
+-- lid: 0 = setengah menutup, 0.6 = terbelalak, -0.5 = terpejam
+local function rock(lid: number, crack: number, lean: number, nod: number): Pose
+	return {
+		badan = { 0, 0, 0, 0, 0, lean },
+		kepala = { 0, 0, 0, 0, 0, nod },
+		kelopak = { 0, lid, 0, 0, 0, 0 },
+		dagu = { 0, 0, 0, 0, 0, -nod * 0.6 },
+		retak = { 0, 0, 0, 0, 0, 0, crack },
+	}
+end
+local function rockIdle(t: number): Pose
+	local w = t * TAU / 4
+	-- terkantuk pelan, lalu tersentak bangun
+	local doze = smooth(t, 0.8, 2.6) * (1 - smooth(t, 2.7, 2.95))
+	local pose = rock(-doze * 0.5 + pulse(t, 2.7, 3, 3.6) * 0.3, 0.01, 0, -doze * 0.13 + sin(w) * 0.015)
+	return pose
+end
+local function rockTired(t: number): Pose
+	local w = t * TAU / 1.4
+	local pose = rock(0.6, 1, sin(w) * 0.04, sin(w * 2 + 1) * 0.05)
+	pose.badan[3] = sin(w * 7) * 0.05
+	return pose
+end
+local function rockHit(crack: number): (number) -> Pose
+	return function(t)
+		local k = pulse(t, 0, 0.06, 0.34)
+		local pose = rock(0.6 * pulse(t, 0, 0.05, 0.35), crack, k * 0.13, k * 0.1)
+		pose.akar = { -k * 0.35, 0, sin(t * 70) * 0.09 * k, 0, 0, 0 }
+		return pose
+	end
+end
+local function rockDrop(t: number): Pose
+	local pose = rock(pulse(t, 0, 0.1, 0.8) * 0.6, 0.01, 0, 0)
+	local fall = if t < 0.25 then 7 * (1 - (t / 0.25) ^ 2) else 0 -- berat, tidak memantul
+	pose.akar = { 0, fall, sin(t * 60) * 0.1 * pulse(t, 0.24, 0.28, 0.6), 0, 0, 0 }
+	return pose
+end
+
+---------------------------------------------------------------- buntal petasan
+local function puff(size: number, spikes: number, flap: number, wave: number): Pose
+	return {
+		badan = { 0, 2.1 * (size - 1), 0, 0, 0, 0, size },
+		duri = { 0, 0, 0, 0, 0, 0, spikes },
+		sirip1 = { 0, 0, 0, flap, 0, 0 },
+		sirip2 = { 0, 0, 0, -flap, 0, 0 },
+		ekor = { 0, 0, 0, 0, wave, 0 },
+		sumbu = { 0, 0, 0, 0, 0, wave * 0.3 },
+		api = { 0, 0, 0, 0, 0, 0, 1 },
+	}
+end
+local function puffIdle(t: number): Pose
+	local w = t * TAU / 1.6
+	local pose = puff(0.86 + sin(w) * 0.03, 0.86, sin(w * 2) * 0.35, sin(w * 2 + 1) * 0.35)
+	pose.akar = { 0, 0.25 + sin(w) * 0.2, 0, 0, 0, 0 }
+	pose.api[7] = 1 + sin(w * 5) * 0.3
+	return pose
+end
+-- menghirup lalu mengembang makin cepat sampai meledak
+local function puffBlow(t: number): Pose
+	local k = smooth(t, 0.2, 0.88)
+	local inhale = pulse(t, 0.05, 0.2, 0.32)
+	local tremble = sin(t * t * 95) * k
+	local pose = puff(0.86 - inhale * 0.14 + k * 0.72 + tremble * 0.05, 0.86 + k * 0.3, sin(t * 50) * 0.6 * (0.4 + k), sin(t * 45) * 0.4)
+	pose.akar = { tremble * 0.12, 0.25 * (1 - k), tremble * 0.1, 0, 0, tremble * 0.05 }
+	pose.api[7] = 1 + k * 0.35 + sin(t * 60) * 0.25
+	return pose
+end
+local function puffPlace(t: number): Pose
+	local pose = puffBlow(t)
+	pose.akar[2] += if t < 0.2 then 6 * (1 - (t / 0.2) ^ 2) else 0
+	return pose
+end
+
+---------------------------------------------------------------- terompet kabut
+local function hornIdle(t: number): Pose
+	local w = t * TAU / 3
+	local blink = if t > 2.4 and t < 2.55 then 0.15 else 1
+	return {
+		corong = { 0, 0, 0, 0, sin(w) * 0.08, sin(w * 2) * 0.03, 1 },
+		mata = { 0, 0, 0, 0, 0, 0, blink },
+	}
+end
+local function hornBlow(t: number): Pose
+	local suck, blow = pulse(t, 0, 0.1, 0.2), smooth(t, 0.12, 0.2) * (1 - smooth(t, 0.75, 1.1))
+	local shake = sin(t * 80) * blow
+	return {
+		alas = { -blow * 0.25, 0, shake * 0.04, 0, 0, 0 },
+		corong = { -suck * 0.4 - blow * 0.5, 0, shake * 0.07, 0, shake * 0.02, -suck * 0.12 + blow * 0.12, 1 - suck * 0.14 + blow * 0.24 },
+		mata = { 0, 0, 0, 0, 0, 0, 1 + blow * 0.35 },
+	}
+end
+-- sudah terpakai: merunduk tertidur
+local function hornSpent(t: number): Pose
+	local w = t * TAU / 3
+	return {
+		corong = { 0, 0, 0, 0, 0, -0.62 + sin(w) * 0.03, 0.9 + sin(w) * 0.015 },
+		mata = { 0, 0, 0, 0, 0, 0, 0.35 },
+	}
+end
+
 Anim.CLIPS = {
+	Landak = {
+		diam = { length = 2, loop = true, pose = mineSleep },
+		siap = { length = 1.2, loop = true, pose = mineReady },
+		bangun = { length = 0.5, loop = false, pose = mineWake },
+		aksi = { length = 0.3, loop = false, pose = minePop },
+		muncul = { length = 0.75, loop = false, pose = minePlace },
+	},
+	Jangkar = {
+		diam = { length = 4, loop = true, pose = rockIdle },
+		lelah = { length = 1.4, loop = true, pose = rockTired },
+		kena = { length = 0.36, loop = false, pose = rockHit(0.01) },
+		kenaLelah = { length = 0.36, loop = false, pose = rockHit(1) },
+		aksi = { length = 0.36, loop = false, pose = rockHit(0.01) },
+		muncul = { length = 0.8, loop = false, pose = rockDrop },
+	},
+	KembangApi = {
+		diam = { length = 1.6, loop = true, pose = puffIdle },
+		aksi = { length = 0.9, loop = false, pose = puffBlow },
+		-- sumbunya langsung menyala begitu dipasang, jadi muncul = mengembang
+		muncul = { length = 1.2, loop = false, pose = puffPlace },
+	},
+	Terompet = {
+		diam = { length = 3, loop = true, pose = hornIdle },
+		habis = { length = 3, loop = true, pose = hornSpent },
+		aksi = { length = 1.1, loop = false, pose = hornBlow },
+		muncul = { length = 0.5, loop = false, pose = landing(hornIdle) },
+	},
 	Tungku = {
 		diam = { length = 2.4, loop = true, pose = lanternIdle },
 		aksi = { length = 0.75, loop = false, pose = lanternMake },
@@ -201,6 +373,20 @@ function Anim.setBase(p: Player, base: string)
 		p.base = base
 		if Anim.CLIPS[p.kind][p.clip].loop then
 			Anim.play(p, base)
+		end
+	end
+end
+
+-- sesuaikan gerakan penjaga dengan keadaannya: hp dalam persen, armed = ranjau siap, hurt = baru saja digigit
+function Anim.syncUnit(p: Player, hp: number, armed: boolean, hurt: boolean)
+	local clips = Anim.CLIPS[p.kind]
+	if p.kind == "Landak" and armed and p.base ~= "siap" then
+		p.base = "siap"
+		Anim.play(p, "bangun")
+	elseif clips.lelah then
+		Anim.setBase(p, if hp <= 50 then "lelah" else "diam")
+		if hurt and clips[p.clip].loop then
+			Anim.play(p, if hp <= 50 then "kenaLelah" else "kena")
 		end
 	end
 end

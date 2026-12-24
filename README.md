@@ -7,12 +7,15 @@ Game Roblox bertahan per jalur untuk satu pemain atau lebih. Jaga mercusuar dari
 | Lentera | 50 | Menghasilkan Bara |
 | Kepiting Meriam | 100 | Menembak lurus di jalurnya |
 | Genderang | 125 | Memukul dan melambatkan 3 jalur |
-| Jangkar | 60 | Penghalang kuat |
-| Kembang Api | 150 | Meledak sekali di area luas |
+| Landak Laut | 25 | Ranjau: terkubur 10 detik, lalu meledak saat musuh mendekat |
+| Batu Kantuk | 60 | Penghalang kuat |
+| Buntal Petasan | 150 | Meledak sekali di area luas |
 
-Penjaga (selain Kembang Api) bisa dinaikkan sampai level 3 atau dibongkar.
+Penjaga (selain Landak Laut dan Buntal Petasan) bisa dinaikkan sampai level 3 atau dibongkar.
 
 Kamera: geser layar untuk memutar 360°, cubit atau roda tetikus untuk mendekat, dan tombol kiri untuk sudut siap pakai.
+
+Terompet Kabut: satu per jalur dan gratis. Saat musuh sampai di ujung jalur, terompet meniup sekali dan menyapu seluruh jalur itu.
 
 ## Publish otomatis
 
@@ -30,7 +33,7 @@ Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place koson
 - `src/shared/Views.luau`: bentuk penjaga dan musuh
 - `src/shared/Peta.luau`: semua peta; pilih lewat `Config.MAP` (`Teras` atau `Dermaga`)
 - `src/shared/Kit.luau`: alat menyusun bentuk
-- `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi (Lentera, Kepiting Meriam, Monster Rumput Laut)
+- `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi 
 - `src/shared/Anim.luau`: gerakan tiap karakter
 - `src/shared/Efek.luau`: percikan tembakan, ledakan, dan jejak peluru
 - `src/shared/Kamera.luau`: kamera 360° dan sudut depan/belakang musuh

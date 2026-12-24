@@ -468,10 +468,12 @@ end)
 ---------------------------------------------------------------- objek bergerak
 type Bar = { gui: BillboardGui, fill: Frame }
 -- puppet + anim hanya ada pada karakter beranimasi (Rigs.luau)
-type UnitView = { model: Model, level: number, bar: Bar, base: CFrame, cell: number, puppet: any, anim: any }
+type UnitView = { model: Model, level: number, bar: Bar, base: CFrame, cell: number, hp: number, puppet: any, anim: any }
 type EnemyView = { model: Model, bar: Bar, pos: Vector3, goal: Vector3, seed: number, hp: number, flinch: number, puppet: any, anim: any }
 local unitAt: { [number]: UnitView } = {} -- kunci: jalur * 100 + petak
-local dying: { [EnemyView]: number } = {}
+-- karakter yang sedang memainkan gerakan terakhirnya
+type Farewell = { model: Model, puppet: any, anim: any, base: CFrame, left: number }
+local dying: { Farewell } = {}
 local unitViews: { [number]: UnitView } = {}
 local enemyViews: { [number]: EnemyView } = {}
 
@@ -508,10 +510,12 @@ local function ghost(model: Model)
 	end
 end
 
-local function syncUnits(list: { any })
+local biteChips: (Vector3) -> () -- diisi di bagian efek
+
+local function syncUnits(list: { any }, popped: { [number]: boolean })
 	local seen: { [number]: boolean } = {}
 	for _, u in list do
-		local id, kind, lane, col, level, hp = u[1], u[2], u[3], u[4], u[5], u[6]
+		local id, kind, lane, col, level, hp, armed = u[1], u[2], u[3], u[4], u[5], u[6], u[7]
 		seen[id] = true
 		local view = unitViews[id]
 		local upgraded = view and view.level ~= level
@@ -529,18 +533,32 @@ local function syncUnits(list: { any })
 			local puppet = Views.puppet(model)
 			view = {
 				model = model, level = level, bar = healthBar(model, 7, Color3.fromRGB(122, 206, 140)),
-				base = base, cell = lane * 100 + col, puppet = puppet,
+				base = base, cell = lane * 100 + col, hp = hp, puppet = puppet,
 				anim = puppet and Anim.new(kind, if upgraded then "aksi" else "muncul"),
 			}
 			unitViews[id] = view
 			unitAt[view.cell] = view
 		end
+		local hurt = hp < view.hp
+		view.hp = hp
+		if view.anim then
+			Anim.syncUnit(view.anim, hp, armed, hurt)
+			if hurt and kind == "Jangkar" then
+				biteChips(view.base.Position + Vector3.new(2.2, 2.5, 0))
+			end
+		end
 		setBar(view.bar, hp)
 	end
 	for id, view in unitViews do
 		if not seen[id] then
-			view.model:Destroy()
 			unitViews[id] = nil
+			if view.anim and popped[id] then
+				view.bar.gui.Enabled = false
+				Anim.play(view.anim, "aksi")
+				table.insert(dying, { model = view.model, puppet = view.puppet, anim = view.anim, base = view.base, left = 0.28 })
+			else
+				view.model:Destroy()
+			end
 			if unitAt[view.cell] == view then
 				unitAt[view.cell] = nil
 			end
@@ -584,7 +602,7 @@ local function syncEnemies(list: { any }, died: { [number]: boolean })
 			if view.anim and died[id] then
 				view.bar.gui.Enabled = false
 				Anim.play(view.anim, "mati")
-				dying[view] = 1
+				table.insert(dying, { model = view.model, puppet = view.puppet, anim = view.anim, base = CFrame.new(view.pos), left = 1 })
 			else
 				view.model:Destroy()
 			end
@@ -648,6 +666,10 @@ local function sparks(name: string, base: Vector3)
 	end
 end
 
+biteChips = function(pos)
+	sparks("serpih", pos)
+end
+
 type Shot = { part: Part, from: Vector3, goal: Vector3, age: number, time: number, far: number, trail: number, count: number }
 local shots: { Shot } = {}
 local function shoot(from: Vector3, goal: Vector3)
@@ -661,7 +683,22 @@ local function shoot(from: Vector3, goal: Vector3)
 	table.insert(shots, { part = p, from = from, goal = goal, age = 0, time = Efek.flight(far), far = far, trail = 0, count = 0 })
 end
 
+-- gelombang suara terompet yang menyapu satu jalur
+local sweeps: { { z: number, x: number, last: number } } = {}
+local SWEEP_END = Views.at(1, Config.SPAWN_X).X
+
 local function stepEffects(dt: number)
+	for i = #sweeps, 1, -1 do
+		local w = sweeps[i]
+		w.x += Config.HORN.speed * 8 * dt
+		while w.last < w.x do
+			w.last += Efek.SWEEP_GAP
+			sparks("sapu", Vector3.new(w.last, 4.2, w.z))
+		end
+		if w.x > SWEEP_END then
+			table.remove(sweeps, i)
+		end
+	end
 	for i = #shots, 1, -1 do
 		local s = shots[i]
 		s.age += dt
@@ -711,6 +748,17 @@ local function float(pos: Vector3, text: string)
 	Debris:AddItem(p, 1)
 end
 
+-- Terompet Kabut di pangkal tiap jalur
+local horns: { { base: CFrame, puppet: any, anim: any } } = {}
+for lane = 1, Config.LANES do
+	local spot = Peta.LIST[Config.MAP].horn
+	local base = CFrame.new(spot[1], spot[2], (Views.at(lane, 1) :: Vector3).Z)
+	local model = Views.unit("Terompet") :: Model
+	ghost(model)
+	model.Parent = folder
+	horns[lane] = { base = base, puppet = Views.puppet(model), anim = Anim.new("Terompet") }
+end
+
 local function playEvent(e: any)
 	local pos = if e.lane then Views.at(e.lane, e.x) + Vector3.new(0, 2.4, 0) else Vector3.zero
 	if e.t == "tembak" then
@@ -745,6 +793,17 @@ local function playEvent(e: any)
 				burst(pos, 2, 26, 0.5, Color3.fromRGB(158, 140, 226))
 			end
 		end)
+	elseif e.t == "ranjau" then
+		task.delay(0.26, function()
+			sparks("ranjau", pos)
+		end)
+	elseif e.t == "tiup" then
+		local horn = horns[e.lane]
+		Anim.play(horn.anim, "aksi")
+		local m = Rigs.LIST.Terompet.muzzle
+		sparks("tiup", horn.base.Position + Vector3.new(m[1], m[2], m[3]))
+		table.insert(sweeps, { z = pos.Z, x = -6, last = -4 })
+		say("Terompet Kabut menyelamatkan jalur " .. e.lane .. "!", AMBER)
 	elseif e.t == "hancur" then
 		sparks("hancur", pos)
 	elseif e.t == "kena" then
@@ -766,14 +825,20 @@ stateEvent.OnClientEvent:Connect(function(what: string, a: any, b: any)
 		return
 	end
 	local state = a
-	if state.units then
-		syncUnits(state.units)
-	end
 	local died: { [number]: boolean } = {}
+	local popped: { [number]: boolean } = {}
 	for _, e in state.events do
 		if e.t == "mati" then
 			died[e.id] = true
+		elseif e.t == "ranjau" then
+			popped[e.id] = true
 		end
+	end
+	if state.units then
+		syncUnits(state.units, popped)
+	end
+	for lane, ready in state.horns do
+		Anim.setBase(horns[lane].anim, if ready then "diam" else "habis")
 	end
 	syncEnemies(state.enemies, died)
 	for _, e in state.events do
@@ -816,13 +881,14 @@ RunService.RenderStepped:Connect(function(dt)
 			view.model:PivotTo(CFrame.new(pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, math.sin(now * 2 + view.seed) * 0.12, 0))
 		end
 	end
-	for view, left in dying do
-		dying[view] = left - dt
-		if left <= dt then
-			view.model:Destroy()
-			dying[view] = nil
+	for i = #dying, 1, -1 do
+		local d = dying[i]
+		d.left -= dt
+		if d.left <= 0 then
+			d.model:Destroy()
+			table.remove(dying, i)
 		else
-			Views.animate(view.puppet, CFrame.new(view.pos), Anim.step(view.anim, dt))
+			Views.animate(d.puppet, d.base, Anim.step(d.anim, dt))
 		end
 	end
 	-- penjaga cukup 30 kali per detik supaya ringan di HP
@@ -832,6 +898,9 @@ RunService.RenderStepped:Connect(function(dt)
 			if view.anim then
 				Views.animate(view.puppet, view.base, Anim.step(view.anim, unitClock))
 			end
+		end
+		for _, horn in horns do
+			Views.animate(horn.puppet, horn.base, Anim.step(horn.anim, unitClock))
 		end
 		unitClock = 0
 	end

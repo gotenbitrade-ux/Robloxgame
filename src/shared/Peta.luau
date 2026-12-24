@@ -170,25 +170,10 @@ local function teras(world: Model)
 		end
 	end
 
-	-- BELAKANG PENJAGA: dinding batu dengan lima terompet kabut, lalu halaman karang
+	-- BELAKANG PENJAGA: dinding batu tempat terompet kabut berdiri, lalu halaman karang
 	solid(world, V(16, 2, 61), CFrame.new(-12.5, -0.5, 0), Color3.fromRGB(120, 108, 112), Enum.Material.Slate)
 	for i = 0, 11 do
 		part(group, V(3.6, rnd(2, 2.6), 4.2), CFrame.new(-6.9 + rnd(-0.2, 0.2), 1.1, -23 + i * 4.2) * CFrame.Angles(0, rnd(-0.08, 0.08), 0), STONE[i % 3 + 1], Enum.Material.Slate)
-	end
-	for lane = 1, LANES do
-		local z = Kit.at(lane, 1).Z
-		part(group, V(2.8, 1.8, 3.4), CFrame.new(-6.9, 3, z), WOOD[2], wood)
-		for _, e in { -1, 1 } do
-			part(group, V(3, 0.5, 0.5), CFrame.new(-6.9, 3.8, z + 1.5 * e), BRASS, metal)
-			part(group, V(0.3, 0.8, 0.8), CFrame.new(-5.4, 3, z + 0.9 * e), BRASS, metal, Enum.PartType.Cylinder)
-		end
-		local horn = CFrame.new(-7, 4.9, z) * CFrame.Angles(0, 0, 0.5)
-		part(group, V(0.9, 2.2, 2.2), horn * CFrame.new(-1.5, 0, 0), BRASS, metal, Enum.PartType.Cylinder)
-		for i, d in { 1.5, 1.5, 1.9, 2.5, 3.2 } do
-			part(group, V(0.62, d, d), horn * CFrame.new(-1.4 + i * 0.6, 0, 0), BRASS, metal, Enum.PartType.Cylinder)
-		end
-		part(group, V(0.3, 3.5, 3.5), horn * CFrame.new(1.95, 0, 0), AMBER, metal, Enum.PartType.Cylinder)
-		part(group, V(0.1, 2.7, 2.7), horn * CFrame.new(2.12, 0, 0), Color3.fromRGB(110, 70, 30), metal, Enum.PartType.Cylinder)
 	end
 	for i = 0, 15 do
 		local z = -36 + i * 4.8
@@ -371,15 +356,6 @@ local function pierDecor(world: Model, halfZ: number, top: number)
 			lamp(x, z + s * 1.4)
 		end
 	end
-	-- terompet kabut di pangkal tiap jalur (hiasan)
-	for lane = 1, LANES do
-		local z = Kit.at(lane, 1).Z
-		part(group, V(2, 1.4, 2), CFrame.new(-6, 1.2, z), WOOD[2], wood)
-		part(group, V(2.6, 1, 1), CFrame.new(-5.4, 2.7, z) * CFrame.Angles(0, 0, 0.25), BRASS, metal, Enum.PartType.Cylinder)
-		part(group, V(0.6, 1.8, 1.8), CFrame.new(-4.1, 3.05, z) * CFrame.Angles(0, 0, 0.25), BRASS, metal, Enum.PartType.Cylinder)
-		part(group, V(0.4, 2.5, 2.5), CFrame.new(-3.7, 3.15, z) * CFrame.Angles(0, 0, 0.25), AMBER, metal, Enum.PartType.Cylinder)
-	end
-
 	-- mercusuar: pintu, jendela di sekeliling, dan pagar balkon
 	part(group, V(0.6, 4.4, 2.8), CFrame.new(-8.5, 2.7, 0), WOOD[2], wood)
 	ball(group, 0.4, V(-8.1, 2.7, 0.9), BRASS, metal)
@@ -525,10 +501,10 @@ end
 
 
 ---------------------------------------------------------------- daftar peta
--- tower: posisi mercusuar (x, z). light, air, water, clouds: suasana, dipasang oleh server.
+-- tower: posisi mercusuar (x, z). horn: tempat Terompet Kabut (x, y). light, air, water, clouds: suasana, dipasang oleh server.
 Peta.LIST = {
 	Teras = {
-		name = "Teras Karang", build = teras, tower = { 62, -56 },
+		name = "Teras Karang", build = teras, tower = { 62, -56 }, horn = { -6.9, 2.3 },
 		light = {
 			ClockTime = 6.75, Brightness = 2.3, ExposureCompensation = 0.1,
 			Ambient = Color3.fromRGB(134, 116, 146), OutdoorAmbient = Color3.fromRGB(146, 126, 158),
@@ -542,7 +518,7 @@ Peta.LIST = {
 		clouds = { Cover = 0.62, Density = 0.55, Color = Color3.fromRGB(190, 150, 186) },
 	},
 	Dermaga = {
-		name = "Dermaga Kayu", build = dermaga, tower = { -13, 0 },
+		name = "Dermaga Kayu", build = dermaga, tower = { -13, 0 }, horn = { -6.2, 0.5 },
 		light = {
 			ClockTime = 16.8, Brightness = 2.2, Ambient = Color3.fromRGB(143, 135, 168), OutdoorAmbient = Color3.fromRGB(153, 145, 179),
 			FogColor = Color3.fromRGB(128, 115, 153),

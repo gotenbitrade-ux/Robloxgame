@@ -98,15 +98,57 @@ local RECIPES: { [string]: () -> { Grain } } = {
 	end,
 	ledak = function()
 		local list, add = maker()
-		add({ from = 4, to = 30, life = 0.4, color = KREM, fade = 0.35 })
+		add({ from = 4, to = 16, life = 0.25, color = KREM, fade = 0.35 })
 		add({ from = 4, to = 36, life = 0.6, color = EMAS, shape = "gelang", fade = 0.35 })
 		spray(add, 22, 30, 22, PESTA, 1.1, 0.9, 34)
 		spray(add, 18, 16, 38, PESTA, 0.9, 1.2, 34, 0.12)
 		return list
 	end,
+	-- landak laut meledak: pasir, duri ungu, dan kilat merah muda
+	ranjau = function()
+		local list, add = maker()
+		add({ from = 3, to = 12, life = 0.22, color = KREM, fade = 0.15 })
+		add({ from = 3, to = 17, life = 0.45, color = { 255, 96, 200 }, shape = "gelang", fade = 0.4 })
+		spray(add, 16, 20, 22, { { 92, 58, 132 }, { 255, 96, 200 }, UNGU }, 1.1, 0.8, 40)
+		spray(add, 16, 11, 28, { { 222, 184, 140 }, { 190, 150, 110 } }, 1.2, 0.9, 46)
+		for i = 1, 5 do
+			local a = i / 5 * TAU
+			add({ vel = { math.cos(a) * 5, rnd(2, 6), math.sin(a) * 5 }, from = 2, to = 6, life = rnd(0.6, 0.9), color = { 222, 184, 140 }, fade = 0.5 })
+		end
+		return list
+	end,
+	-- batu digigit: serpihan kecil
+	serpih = function()
+		local list, add = maker()
+		spray(add, 7, 7, 11, { { 158, 148, 154 }, { 92, 86, 102 }, { 96, 138, 62 } }, 0.6, 0.5, 40)
+		return list
+	end,
+	-- tiupan terompet kabut di mulut corong
+	tiup = function()
+		local list, add = maker()
+		for i = 0, 3 do
+			add({ from = 2.5, to = 9 + i, vel = { 14, 0, 0 }, life = 0.5, color = if i % 2 == 0 then EMAS else KREM, shape = "cincin", fade = 0.5, delay = i * 0.12 })
+		end
+		spray(add, 10, 10, 14, PESTA, 0.9, 0.7, 30)
+		return list
+	end,
+	-- satu potong gelombang suara yang menyapu jalur
+	sapu = function()
+		local list, add = maker()
+		add({ from = 3.5, to = 9, life = 0.45, color = ({ EMAS, KORAL, TOSKA })[math.random(1, 3)], shape = "cincin", fade = 0.35 })
+		for i = 1, 5 do
+			add({
+				vel = { rnd(4, 14), rnd(6, 18), rnd(-9, 9) }, gravity = 36, from = rnd(0.6, 1.1), life = rnd(0.4, 0.7),
+				color = if i % 2 == 0 then TOSKA else KREM,
+			})
+		end
+		add({ pos = { 0, -1.5, 0 }, vel = { 3, 2, rnd(-3, 3) }, from = 1.5, to = 3.5, life = 0.6, color = ASAP, fade = 0.7 })
+		return list
+	end,
 }
 
-Efek.NAMES = { "moncong", "kena", "bara", "mati", "hancur", "ledak" }
+Efek.SWEEP_GAP = 2.4 -- jarak antar potong gelombang suara (stud)
+Efek.NAMES = { "moncong", "kena", "bara", "mati", "hancur", "ledak", "ranjau", "serpih", "tiup", "sapu" }
 
 function Efek.make(name: string): { Grain }
 	return RECIPES[name]()

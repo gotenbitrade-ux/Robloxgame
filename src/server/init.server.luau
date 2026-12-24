@@ -140,7 +140,7 @@ end)
 local function packUnits()
 	local out = {}
 	for _, u in sim.units do
-		table.insert(out, { u.id, u.kind, u.lane, u.col, u.level, math.floor(u.hp / u.maxHp * 100) })
+		table.insert(out, { u.id, u.kind, u.lane, u.col, u.level, math.floor(u.hp / u.maxHp * 100), u.armed })
 	end
 	return out
 end
@@ -174,6 +174,7 @@ local function broadcast()
 			core = sim.coreHp,
 			bara = sim.players[player] or 0,
 			units = units,
+			horns = sim.horns,
 			enemies = enemies,
 			events = events,
 		})

@@ -7,7 +7,7 @@ local function check(ok, what) if not ok then error("GAGAL: " .. what, 2) end en
 local function finite(n) return type(n) == "number" and n == n and math.abs(n) < 100 end
 
 for kind, rig in Rigs.LIST do
-	check(Config.UNITS[kind] or Config.ENEMIES[kind], kind .. " tidak dikenal")
+	check(Config.UNITS[kind] or Config.ENEMIES[kind] or kind == "Terompet", kind .. " tidak dikenal")
 	local joints = { akar = true }
 	for _, j in rig.joints do
 		check(not joints[j.name], "sendi ganda " .. j.name)

@@ -7,12 +7,10 @@ local Peta = require(script.Parent.Peta) :: any
 local Views = {}
 
 
-local WOOD = { Color3.fromRGB(150, 104, 72), Color3.fromRGB(128, 88, 62) }
 local AMBER = Color3.fromRGB(255, 176, 74)
 local IRON = Color3.fromRGB(62, 66, 84)
 local CREAM = Color3.fromRGB(242, 230, 206)
 local CORAL = Color3.fromRGB(214, 92, 78)
-local MIST = Color3.fromRGB(158, 140, 226)
 
 Views.at = Kit.at
 local part, drum, ball = Kit.part, Kit.drum, Kit.ball
@@ -31,11 +29,12 @@ local V = Vector3.new
 
 ---------------------------------------------------------------- karakter beranimasi (Rigs.luau)
 local MATERIALS: { [string]: Enum.Material } = {
-	logam = Enum.Material.Metal, kayu = Enum.Material.Wood, neon = Enum.Material.Neon, kaca = Enum.Material.Glass,
+	logam = Enum.Material.Metal, kayu = Enum.Material.Wood, neon = Enum.Material.Neon, batu = Enum.Material.Slate, kaca = Enum.Material.Glass,
 }
 
-type JointView = { name: string, parent: string?, offset: CFrame }
-type PieceView = { joint: string, rel: CFrame, part: Part, size: Vector3?, light: PointLight? }
+type JointView = { name: string, parent: string?, offset: Vector3, scales: boolean, grow: boolean, rest: number }
+-- size hanya diisi bila ukurannya bisa berubah; spot + turn = letak balok terhadap sendinya
+type PieceView = { joint: string, rel: CFrame, spot: Vector3, turn: CFrame, part: Part, size: Vector3?, light: PointLight? }
 export type Puppet = { yaw: CFrame, height: number, joints: { JointView }, pieces: { PieceView }, parts: { BasePart }, frames: { CFrame } }
 
 local puppets: { [Model]: Puppet } = setmetatable({}, { __mode = "k" }) :: any
@@ -51,20 +50,27 @@ local function solve(p: Puppet, base: CFrame, pose: any)
 		return if o then CFrame.new(o[1], o[2], o[3]) * CFrame.Angles(o[4], o[5], o[6]) else CFrame.identity
 	end
 	local world: { [string]: CFrame } = {}
+	local grown: { [string]: number } = {} -- pembesaran yang diwariskan ke isi sendi
+	local own: { [string]: number } = {}
 	local root = base * p.yaw * offset("akar")
 	for _, joint in p.joints do
 		local parent = if joint.parent then world[joint.parent] else root
-		world[joint.name] = parent * joint.offset * offset(joint.name)
+		local inherited = if joint.parent then grown[joint.parent] else 1
+		local o = pose[joint.name]
+		local scale = if joint.scales then (o and o[7] or joint.rest) else 1
+		world[joint.name] = parent * CFrame.new(joint.offset * inherited) * offset(joint.name)
+		grown[joint.name] = if joint.grow then inherited * scale else inherited
+		own[joint.name] = inherited * scale
 	end
 	p.frames[1] = base
 	for i, piece in p.pieces do
-		p.frames[i + 1] = world[piece.joint] * piece.rel
+		local k = grown[piece.joint]
+		p.frames[i + 1] = world[piece.joint] * (if k == 1 then piece.rel else CFrame.new(piece.spot * k) * piece.turn)
 		if piece.size then
-			local o = pose[piece.joint]
-			local scale = if o then o[7] or 1 else 1
+			local scale = own[piece.joint]
 			piece.part.Size = piece.size * scale
 			if piece.light then
-				piece.light.Brightness = 0.6 * scale * scale
+				piece.light.Brightness = math.min(0.6 * scale * scale, 2)
 			end
 		end
 	end
@@ -77,8 +83,10 @@ local function buildRig(m: Model, root: Part, kind: string)
 	local scales: { [string]: boolean } = {}
 	for _, j in rig.joints do
 		local pivot = vec(j.pivot)
-		pivots[j.name], scales[j.name] = pivot, j.scales == true
-		table.insert(p.joints, { name = j.name, parent = j.parent, offset = CFrame.new(if j.parent then pivot - pivots[j.parent] else pivot) })
+		pivots[j.name] = pivot
+		scales[j.name] = j.scales == true or (j.parent ~= nil and scales[j.parent] == true)
+		table.insert(p.joints, { name = j.name, parent = j.parent, offset = if j.parent then pivot - pivots[j.parent] else pivot,
+			scales = j.scales == true, grow = j.grow == true, rest = j.rest or 1 })
 	end
 	for _, d in rig.parts do
 		local size, c = vec(d.size), Rigs.COLORS[d.color]
@@ -105,6 +113,7 @@ local function buildRig(m: Model, root: Part, kind: string)
 		end
 		table.insert(p.pieces, {
 			joint = d.joint, part = b, light = light, size = if scales[d.joint] then size else nil,
+			spot = vec(d.pos) - pivots[d.joint], turn = CFrame.Angles(d.rot[1], d.rot[2], d.rot[3]),
 			rel = CFrame.new(vec(d.pos) - pivots[d.joint]) * CFrame.Angles(d.rot[1], d.rot[2], d.rot[3]),
 		})
 		table.insert(p.parts, b)
@@ -136,25 +145,6 @@ local UNITS: { [string]: (Model) -> () } = {
 			local a = i * math.pi / 3
 			part(m, V(0.25, 2.4, 0.25), CFrame.new(math.cos(a) * 2.05, 1.7, math.sin(a) * 2.05), AMBER)
 		end
-	end,
-	Jangkar = function(m)
-		part(m, V(2.2, 1, 5.4), CFrame.new(0, 0.5, 0), IRON, Enum.Material.Metal)
-		part(m, V(1, 5, 1), CFrame.new(0, 3.2, 0), Color3.fromRGB(96, 108, 134), Enum.Material.Metal)
-		part(m, V(0.9, 0.9, 3.6), CFrame.new(0, 4.8, 0), Color3.fromRGB(96, 108, 134), Enum.Material.Metal)
-		for _, s in { -1, 1 } do
-			part(m, V(1, 2.8, 1), CFrame.new(0, 1.9, 1.5 * s) * CFrame.Angles(0.8 * s, 0, 0), Color3.fromRGB(96, 108, 134), Enum.Material.Metal)
-		end
-		ball(m, 1.5, V(0, 6, 0), AMBER, Enum.Material.Metal)
-	end,
-	KembangApi = function(m)
-		part(m, V(3, 1, 3), CFrame.new(0, 0.5, 0), WOOD[1], Enum.Material.Wood)
-		for i, c in { CORAL, AMBER, MIST } do
-			local a = i * math.pi * 2 / 3
-			local x, z = math.cos(a) * 0.8, math.sin(a) * 0.8
-			drum(m, 2.8, 1.1, V(x, 2.3, z), c)
-			ball(m, 1.1, V(x, 3.8, z), CREAM)
-		end
-		ball(m, 0.6, V(0, 4.6, 0), Color3.fromRGB(255, 236, 160), Enum.Material.Neon)
 	end,
 }
 

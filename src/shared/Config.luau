@@ -17,7 +17,7 @@ Config.LEVEL_BONUS = 0.6 -- tiap level menambah 60% kekuatan
 Config.EXTRA_PLAYER_HP = 0.5 -- musuh lebih tebal per pemain tambahan
 Config.SELL_RATE = 0.5
 
-Config.UNIT_ORDER = { "Tungku", "Meriam", "Genderang", "Jangkar", "KembangApi" }
+Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi" }
 Config.UNITS = {
 	Tungku = { name = "Lentera", cost = 50, hp = 80, info = "Menghasilkan Bara", income = 25, every = 9 },
 	Meriam = { name = "Kepiting Meriam", cost = 100, hp = 110, info = "Menembak lurus", damage = 22, every = 1.4 },
@@ -25,12 +25,19 @@ Config.UNITS = {
 		name = "Genderang", cost = 125, hp = 160, info = "Memukul & melambatkan 3 jalur",
 		damage = 16, every = 1.8, radius = 1.7, slow = 1.5,
 	},
-	Jangkar = { name = "Jangkar", cost = 60, hp = 800, info = "Penghalang kuat" },
+	Landak = {
+		name = "Landak Laut", cost = 25, hp = 60, info = "Ranjau, siap setelah 10 detik",
+		damage = 600, fuse = 10, trigger = 0.7, radius = 1.1, once = true,
+	},
+	Jangkar = { name = "Batu Kantuk", cost = 60, hp = 800, info = "Penghalang kuat" },
 	KembangApi = {
-		name = "Kembang Api", cost = 150, hp = 200, info = "Meledak sekali, area luas",
+		name = "Buntal Petasan", cost = 150, hp = 200, info = "Meledak sekali, area luas", once = true,
 		damage = 450, fuse = 0.9, radius = 1.8,
 	},
 }
+
+-- Terompet Kabut: satu per jalur, sekali pakai, meniup otomatis saat musuh sampai di ujung jalur
+Config.HORN = { speed = 9, damage = 1500 }
 
 Config.ENEMIES = {
 	Ubur = { name = "Monster Rumput Laut", hp = 120, speed = 0.3, attack = 18, core = 10, reward = 8 },
