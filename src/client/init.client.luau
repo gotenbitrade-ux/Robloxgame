@@ -3,6 +3,7 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -240,6 +241,32 @@ local function placeCamera()
 	local focus = Vector3.new(28, 0, 6)
 	camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0.84, 0.54).Unit * distance, focus)
 end
+
+-- daftar pemain bawaan menutupi tombol, jadi rekor ditampilkan sendiri
+local bestText = label(gui, "Rekor 0", UDim2.new(0, 92, 0, 20), UDim2.new(1, -100, 0, 100), 14, AMBER)
+bestText.TextStrokeTransparency = 0.5
+task.spawn(function()
+	local best = player:WaitForChild("leaderstats"):WaitForChild("Rekor") :: IntValue
+	bestText.Text = "Rekor " .. best.Value
+	best.Changed:Connect(function(value)
+		bestText.Text = "Rekor " .. value
+	end)
+end)
+
+-- chat dimulai tertutup dan tetap bisa dibuka lewat ikonnya.
+-- SetCore bisa gagal saat game baru dimuat, jadi dicoba beberapa kali.
+task.spawn(function()
+	for _ = 1, 20 do
+		local ok = pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			StarterGui:SetCore("ChatActive", false)
+		end)
+		if ok then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
 
 ---------------------------------------------------------------- petak
 local world = workspace:WaitForChild("Dunia")

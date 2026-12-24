@@ -23,9 +23,9 @@
     },
     "Lighting": {
       "$properties": {
-        "ClockTime": 18.4, "Brightness": 2, "GlobalShadows": true,
-        "Ambient": [0.36, 0.34, 0.5], "OutdoorAmbient": [0.42, 0.4, 0.56],
-        "FogColor": [0.33, 0.3, 0.46], "FogStart": 140, "FogEnd": 520
+        "ClockTime": 16.8, "Brightness": 2.2, "GlobalShadows": true,
+        "Ambient": [0.56, 0.53, 0.66], "OutdoorAmbient": [0.6, 0.57, 0.7],
+        "FogColor": [0.5, 0.45, 0.6], "FogStart": 140, "FogEnd": 520
       }
     }
   }

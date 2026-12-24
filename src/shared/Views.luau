@@ -70,7 +70,8 @@ local UNITS: { [string]: (Model) -> () } = {
 		local coal = ball(m, 2.4, V(0, 2.9, 0), AMBER, Enum.Material.Neon)
 		local light = Instance.new("PointLight")
 		light.Color = AMBER
-		light.Range = 12
+		light.Range = 9
+		light.Brightness = 0.6
 		light.Parent = coal
 	end,
 	Meriam = function(m)
@@ -194,8 +195,8 @@ function Views.world(): Model
 		end
 		-- jalur kabut tempat makhluk muncul
 		local edge = Views.at(lane, COLS + 1.2)
-		local mist = part(world, V(8, 0.6, 6), CFrame.new(edge.X, 0.3, edge.Z), MIST)
-		mist.Transparency = 0.6
+		local mist = part(world, V(8, 0.6, 6), CFrame.new(edge.X, 0.3, edge.Z), MIST, Enum.Material.Neon)
+		mist.Transparency = 0.45
 		-- tiang dan lentera di ujung jalur
 		for _, col in { 0.4, COLS + 0.6 } do
 			local p = Views.at(lane, col)
@@ -221,8 +222,8 @@ function Views.world(): Model
 	lamp.Name = "Lampu"
 	local glow = Instance.new("PointLight")
 	glow.Color = AMBER
-	glow.Range = 60
-	glow.Brightness = 2
+	glow.Range = 28
+	glow.Brightness = 0.7
 	glow.Parent = lamp
 	drum(tower, 1.2, 5.6, V(-13, y + 4.8, 0), CORAL)
 	ball(tower, 1.6, V(-13, y + 5.8, 0), IRON, Enum.Material.Metal)
@@ -236,7 +237,8 @@ function Views.world(): Model
 		local lantern = ball(world, 1.8, V(-6, 7, z), AMBER, Enum.Material.Neon)
 		local light = Instance.new("PointLight")
 		light.Color = AMBER
-		light.Range = 22
+		light.Range = 14
+		light.Brightness = 0.6
 		light.Parent = lantern
 	end
 	return world
