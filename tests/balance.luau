@@ -1,0 +1,78 @@
+-- Uji aturan + bot sederhana. Jalankan: luau tests/balance.luau
+local Config = require("../src/shared/Config")
+local Sim = require("../src/shared/Sim") :: any
+
+local function check(ok, what) if not ok then error("GAGAL: " .. what, 2) end end
+
+do
+	local s = Sim.new(Config)
+	s:addPlayer("a"); s:addPlayer("b")
+	check(s:place("a", "Tungku", 1, 1), "pasang")
+	check(s.players.a == 150, "biaya")
+	check(not s:place("b", "Tungku", 1, 1), "petak terisi")
+	check(not s:sell("b", 1, 1), "bongkar milik orang")
+	check(not s:place("a", "Meriam", 1.5, 2), "petak pecahan")
+	check(not s:place("a", "Meriam", 0/0, 2), "NaN")
+	check(not s:place("a", "Meriam", "1", 2), "teks")
+	check(not s:place("a", {}, 1, 2), "jenis salah")
+	check(not s:place("a", "Meriam", 6, 2), "di luar dermaga")
+	check(s:upgrade("a", 1, 1), "naik"); check(s.players.a == 100, "biaya naik")
+	check(s:sell("a", 1, 1), "bongkar"); check(s.players.a == 150, "uang kembali")
+	check(not s:place("c", "Tungku", 1, 1), "bukan pemain")
+	s.players.a = 10; check(not s:place("a", "Meriam", 2, 2), "uang kurang")
+end
+
+local function run(seed, bot, players)
+	math.randomseed(seed)
+	local s = Sim.new(Config)
+	for p = 1, players do s:addPlayer(p) end
+	local t, think = 0, 0
+	while not s:isOver() and t < 3000 do
+		s:step(0.1); t += 0.1; think += 0.1
+		if think >= 1 then think = 0; for p = 1, players do bot(s, p) end end
+	end
+	check(s:isOver(), "ronde tidak selesai")
+	return s.phase, s.wave, s.coreHp, t
+end
+
+local function at(s, l, c) return s.grid[l * 100 + c] end
+local function smart(s, p)
+	local n = 0
+	for _, u in s.units do if u.kind == "Tungku" then n += 1 end end
+	local threat, near = {}, nil
+	for _, e in s.enemies do threat[e.lane] = (threat[e.lane] or 0) + e.hp; if not near or e.x < near.x then near = e end end
+	if near and near.x < 3 and s.players[p] >= 150 then
+		if s:place(p, "KembangApi", near.lane, math.clamp(math.floor(near.x), 1, 9)) then return end
+	end
+	local best, score = nil, -1
+	for l = 1, 5 do
+		local guns = 0
+		for c = 1, 9 do local u = at(s, l, c); if u and u.kind == "Meriam" then guns += u.level end end
+		local v = (threat[l] or 0) / (1 + guns * 2)
+		if threat[l] and guns == 0 then v += 1000 end
+		if v > score then best, score = l, v end
+	end
+	if score >= 1000 then for c = 3, 5 do if s:place(p, "Meriam", best, c) then return end end return end
+	if n < 8 then for c = 1, 2 do for l = 1, 5 do if s:place(p, "Tungku", l, c) then return end end end return end
+	for c = 3, 5 do for l = 1, 5 do if not at(s, l, c) then s:place(p, "Meriam", l, c) return end end end
+	for l = 1, 5 do if not at(s, l, 7) then s:place(p, "Jangkar", l, 7) return end end
+	for _, l in { 2, 4, 3 } do if not at(s, l, 6) then s:place(p, "Genderang", l, 6) return end end
+	for l = 1, 5 do for c = 3, 5 do local u = at(s, l, c); if u and u.level < 3 then s:upgrade(p, l, c) return end end end
+end
+local function idle() end
+local function casual(s, p) -- hanya meriam acak, jarang bertindak
+	if math.random() < 0.25 then s:place(p, "Meriam", math.random(1, 5), math.random(1, 6)) end
+end
+
+for _, case in { { "cerdas", smart, 1 }, { "cerdas x3", smart, 3 }, { "asal", casual, 1 }, { "diam", idle, 1 } } do
+	local wins, waves, hp, time = 0, 0, 0, 0
+	for seed = 1, 40 do
+		local phase, wave, core, t = run(seed, case[2], case[3])
+		if phase == "win" then wins += 1 end
+		waves += wave; hp += core; time += t
+	end
+	print(string.format("%-10s menang %2d/40  gelombang rata2 %.1f  sisa HP %.0f  durasi %.1f menit", case[1], wins, waves / 40, hp / 40, time / 40 / 60))
+	if case[1] == "diam" then check(wins == 0, "diam tidak boleh menang") end
+	if case[1] == "cerdas" then check(wins > 0, "game harus bisa dimenangkan") end
+end
+print("OK")
