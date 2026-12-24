@@ -1,6 +1,6 @@
 // Cloudflare Worker "mercusuar": menyajikan versi web dari branch web-rilis di GitHub.
 // Branch itu diisi oleh .github/terbit_web.sh, jadi pembaruan game tidak perlu mengubah Worker ini.
-const SUMBER = "https://raw.githubusercontent.com/tumbalxarg-tech/Roblox-game/web-rilis";
+const SUMBER = "https://raw.githubusercontent.com/gotenbitrade-ux/Robloxgame/web-rilis";
 const JENIS = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8" };
 
 export default {
