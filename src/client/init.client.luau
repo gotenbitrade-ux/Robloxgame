@@ -5,12 +5,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Views = require(Shared:WaitForChild("Views")) :: any
 local Anim = require(Shared:WaitForChild("Anim")) :: any
 local Rigs = require(Shared:WaitForChild("Rigs")) :: any
+local Efek = require(Shared:WaitForChild("Efek")) :: any
+local Kamera = require(Shared:WaitForChild("Kamera")) :: any
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 local actionEvent = remotes:WaitForChild("Action") :: RemoteEvent
@@ -201,23 +204,68 @@ task.spawn(function()
 	end
 end)
 
-local camButton = Instance.new("TextButton")
-camButton.Size = UDim2.new(0, 92, 0, 40)
-camButton.AnchorPoint = Vector2.new(1, 0)
-camButton.Position = UDim2.new(1, -8, 0, 56)
-camButton.BackgroundColor3 = PANEL
-camButton.TextColor3 = CREAM
-camButton.Font = Enum.Font.GothamBold
-camButton.TextSize = 14
-camButton.Text = "Jalan kaki"
-camButton.Parent = gui
-corner(camButton, 8)
+local function button(text: string, size: UDim2, pos: UDim2, anchor: Vector2): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = size
+	b.AnchorPoint = anchor
+	b.Position = pos
+	b.BackgroundColor3 = PANEL
+	b.TextColor3 = CREAM
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.Text = text
+	b.Parent = gui
+	corner(b, 8)
+	return b
+end
+
+-- kamera memutar: seret untuk berputar 360 derajat, cubit atau roda tetikus untuk mendekat
+local cam = { view = "atas", yaw = 0, pitch = 57, zoom = 1, focus = Vector3.new(28, 0, 6) }
+local shown = { yaw = 0, pitch = 57, distance = 120, focus = Vector3.new(28, 0, 6) } -- yang sedang terlihat, menyusul cam dengan halus
+local spinning = false
+local viewButtons: { [string]: TextButton } = {}
+
+local function markViews()
+	for name, b in viewButtons do
+		local on = if name == "putar" then spinning else name == cam.view
+		b.BackgroundColor3 = if on then AMBER else PANEL
+		b.TextColor3 = if on then INK else CREAM
+		b.Visible = overview
+	end
+end
+
+local function chooseView(name: string)
+	if name == "putar" and spinning then
+		spinning = false
+		markViews()
+		return
+	end
+	local v = Kamera.VIEWS[name]
+	spinning = v.spin == true
+	cam.view, cam.pitch, cam.zoom = name, v.pitch, 1
+	cam.focus = Vector3.new(v.focus[1], v.focus[2], v.focus[3])
+	if not spinning then
+		cam.yaw += Kamera.turn(cam.yaw, v.yaw)
+	end
+	markViews()
+end
+
+for i, item in { { "atas", "Atas" }, { "putar", "Putar 360°" }, { "depan", "Depan musuh" }, { "belakang", "Belakang musuh" } } do
+	local b = button(item[2], UDim2.new(0, 124, 0, 36), UDim2.new(0, 8, 0, 56 + (i - 1) * 41), Vector2.zero)
+	b.Activated:Connect(function()
+		chooseView(item[1])
+	end)
+	viewButtons[item[1]] = b
+end
+markViews()
+
+local camButton = button("Jalan kaki", UDim2.new(0, 92, 0, 40), UDim2.new(1, -8, 0, 56), Vector2.new(1, 0))
 camButton.Activated:Connect(function()
 	overview = not overview
-	camButton.Text = if overview then "Jalan kaki" else "Lihat atas"
-	local camera = workspace.CurrentCamera
+	camButton.Text = if overview then "Jalan kaki" else "Kamera peta"
+	markViews()
 	if not overview then
-		camera.CameraType = Enum.CameraType.Custom
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	end
 	if controls then
 		if overview then
@@ -228,20 +276,63 @@ camButton.Activated:Connect(function()
 	end
 end)
 
--- mundurkan kamera sampai semua jalur muat, apa pun ukuran layarnya
-local function placeCamera()
+-- mercusuar dibuat tembus pandang bila menghalangi kamera
+local towerParts: { BasePart } = {}
+local towerHidden = false
+local function findTower()
+	local map = workspace:FindFirstChild("Dunia")
+	if not map then
+		return
+	end
+	for _, d in map:GetDescendants() do
+		if d:IsA("BasePart") and d.Name ~= "Petak" then
+			local flat = Vector2.new(d.Position.X - Kamera.TOWER[1], d.Position.Z - Kamera.TOWER[2])
+			local own = d:FindFirstAncestor("Mercusuar") ~= nil
+			if own or (d:FindFirstAncestor("Hiasan") and flat.Magnitude < 5.5) then
+				d.CanQuery = false
+				table.insert(towerParts, d)
+			end
+		end
+	end
+end
+local function hideTower(hidden: boolean)
+	if hidden ~= towerHidden then
+		towerHidden = hidden
+		if #towerParts == 0 then
+			findTower()
+		end
+		for _, p in towerParts do
+			p.LocalTransparencyModifier = if hidden then 0.85 else 0
+		end
+	end
+end
+
+local function placeCamera(dt: number, target: Vector3?)
 	local camera = workspace.CurrentCamera
 	if not camera or not overview then
+		hideTower(false)
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = 45
-	local view = camera.ViewportSize
-	local aspect = view.X / math.max(view.Y, 1)
-	local tan = math.tan(math.rad(camera.FieldOfView / 2))
-	local distance = math.max(62 / tan / 1.75, 54 / (tan * aspect))
-	local focus = Vector3.new(28, 0, 6)
-	camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0.84, 0.54).Unit * distance, focus)
+	camera.FieldOfView = Kamera.FOV
+	if spinning then
+		cam.yaw += Kamera.SPIN * dt
+	end
+	local v = Kamera.VIEWS[cam.view]
+	if v.follow and target then
+		cam.focus = target + Vector3.new(0, 3, 0)
+	end
+	local screen = camera.ViewportSize
+	local distance = (v.distance or Kamera.fit(screen.X / math.max(screen.Y, 1))) * cam.zoom
+	local k = 1 - math.exp(-6 * dt)
+	shown.yaw += (cam.yaw - shown.yaw) * k
+	shown.pitch += (cam.pitch - shown.pitch) * k
+	shown.distance += (distance - shown.distance) * k
+	shown.focus = shown.focus:Lerp(cam.focus, 1 - math.exp(-3.5 * dt))
+	local x, y, z = Kamera.eye(shown.yaw, shown.pitch, shown.distance)
+	local eye = shown.focus + Vector3.new(x, y, z)
+	camera.CFrame = CFrame.lookAt(eye, shown.focus)
+	hideTower(Kamera.blocked(eye.X, eye.Z, shown.focus.X, shown.focus.Z))
 end
 
 -- daftar pemain bawaan menutupi tombol, jadi rekor ditampilkan sendiri
@@ -272,7 +363,7 @@ end)
 
 ---------------------------------------------------------------- petak
 local world = workspace:WaitForChild("Dunia")
-local tiles = world:WaitForChild("Petak")
+world:WaitForChild("Petak")
 local folder = Instance.new("Folder")
 folder.Name = "Tampilan"
 folder.Parent = workspace
@@ -285,25 +376,90 @@ local function press(lane: number, col: number)
 	end
 end
 
-local function clickable(target: Instance, lane: number, col: number)
-	local click = Instance.new("ClickDetector")
-	click.MaxActivationDistance = 5000
-	click.Parent = target
-	click.MouseClick:Connect(function()
-		press(lane, col)
-	end)
-end
+local beam = world:WaitForChild("Sinar") :: Model
+local beamHome = beam:GetPivot()
 
-local function setupTile(tile: Instance)
-	local lane, col = tile:GetAttribute("Lane"), tile:GetAttribute("Col")
-	if type(lane) == "number" and type(col) == "number" then
-		clickable(tile, lane, col)
+-- cari petak atau penjaga di bawah jari
+local function tap(at: Vector3)
+	local camera = workspace.CurrentCamera
+	local ray = camera:ScreenPointToRay(at.X, at.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = if player.Character then { player.Character } else {}
+	params.IgnoreWater = true
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 2000, params)
+	local node: Instance? = hit and hit.Instance
+	while node and node ~= workspace do
+		local lane, col = node:GetAttribute("Lane"), node:GetAttribute("Col")
+		if type(lane) == "number" and type(col) == "number" then
+			press(lane, col)
+			return
+		end
+		node = node.Parent
 	end
 end
-for _, tile in tiles:GetChildren() do
-	setupTile(tile)
-end
-tiles.ChildAdded:Connect(setupTile)
+
+-- geser = putar kamera, ketuk tanpa geser = pasang penjaga
+local fingers = 0
+local drag: { input: InputObject, start: Vector3, last: Vector3, moved: boolean }? = nil
+UserInputService.InputBegan:Connect(function(input, processed)
+	local touch = input.UserInputType == Enum.UserInputType.Touch
+	if touch then
+		fingers += 1
+		if fingers > 1 and drag then
+			drag.moved = true -- dua jari berarti mencubit, bukan mengetuk
+		end
+	end
+	if processed or drag or not (touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+		return
+	end
+	drag = { input = input, start = input.Position, last = input.Position, moved = fingers > 1 }
+end)
+UserInputService.InputChanged:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.MouseWheel then
+		if overview and not processed then
+			cam.zoom = math.clamp(cam.zoom * (1 - input.Position.Z * 0.1), Kamera.MIN_ZOOM, Kamera.MAX_ZOOM)
+		end
+		return
+	end
+	local d = drag
+	if not d or not (input == d.input or input.UserInputType == Enum.UserInputType.MouseMovement) then
+		return
+	end
+	local delta = input.Position - d.last
+	d.last = input.Position
+	if (input.Position - d.start).Magnitude > 12 then
+		d.moved = true
+	end
+	if d.moved and overview and fingers < 2 then
+		if spinning then
+			spinning = false
+			markViews()
+		end
+		cam.yaw -= delta.X * 0.35
+		cam.pitch = math.clamp(cam.pitch + delta.Y * 0.25, Kamera.MIN_PITCH, Kamera.MAX_PITCH)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		fingers = math.max(fingers - 1, 0)
+	end
+	local d = drag
+	if d and (input == d.input or input.UserInputType == Enum.UserInputType.MouseButton1) then
+		drag = nil
+		if not d.moved then
+			tap(input.Position)
+		end
+	end
+end)
+local pinchStart = 1
+UserInputService.TouchPinch:Connect(function(_, scale, _, state)
+	if state == Enum.UserInputState.Begin then
+		pinchStart = cam.zoom
+	elseif overview then
+		cam.zoom = math.clamp(pinchStart / math.max(scale, 0.05), Kamera.MIN_ZOOM, Kamera.MAX_ZOOM)
+	end
+end)
 
 ---------------------------------------------------------------- objek bergerak
 type Bar = { gui: BillboardGui, fill: Frame }
@@ -364,7 +520,8 @@ local function syncUnits(list: { any })
 			local base = CFrame.new(Views.at(lane, col) :: Vector3)
 			model:PivotTo(base)
 			model.Parent = folder
-			clickable(model, lane, col)
+			model:SetAttribute("Lane", lane) -- supaya penjaga bisa diketuk
+			model:SetAttribute("Col", col)
 			local puppet = Views.puppet(model)
 			view = {
 				model = model, level = level, bar = healthBar(model, 7, Color3.fromRGB(122, 206, 140)),
@@ -456,6 +613,88 @@ local function burst(pos: Vector3, from: number, to: number, seconds: number, co
 	Debris:AddItem(p, seconds + 0.1)
 end
 
+-- butir percikan (Efek.luau) memakai ulang balok yang sama supaya ringan
+local MAX_GRAINS = 500
+local AWAY = CFrame.new(0, -500, 0)
+local FLAT = CFrame.Angles(0, 0, math.pi / 2) -- gelang rebah, cincin tegak
+type Live = { part: Part, grain: any, base: Vector3, age: number }
+local live: { Live } = {}
+local spare: { [string]: { Part } } = { bola = {}, cincin = {}, gelang = {} }
+
+local function grain(g: any, base: Vector3)
+	if #live >= MAX_GRAINS then
+		return
+	end
+	local p = table.remove(spare[g.shape])
+	if not p then
+		p = orb(base, 1, CREAM)
+		p.CastShadow = false
+		if g.shape ~= "bola" then
+			p.Shape = Enum.PartType.Cylinder
+		end
+	end
+	p.Color = Color3.fromRGB(g.color[1], g.color[2], g.color[3])
+	p.CFrame = AWAY
+	table.insert(live, { part = p, grain = g, base = base, age = 0 })
+end
+
+local function sparks(name: string, base: Vector3)
+	for _, g in Efek.make(name) do
+		grain(g, base)
+	end
+end
+
+type Shot = { part: Part, from: Vector3, goal: Vector3, age: number, time: number, far: number, trail: number, count: number }
+local shots: { Shot } = {}
+local function shoot(from: Vector3, goal: Vector3)
+	local far = (goal - from).Magnitude
+	local p = orb(from, 1.35, Color3.fromRGB(255, 244, 206))
+	local light = Instance.new("PointLight")
+	light.Color = AMBER
+	light.Range = 10
+	light.Brightness = 1.5
+	light.Parent = p
+	table.insert(shots, { part = p, from = from, goal = goal, age = 0, time = Efek.flight(far), far = far, trail = 0, count = 0 })
+end
+
+local function stepEffects(dt: number)
+	for i = #shots, 1, -1 do
+		local s = shots[i]
+		s.age += dt
+		local k = math.min(s.age / s.time, 1)
+		local pos = s.from:Lerp(s.goal, k) + Vector3.new(0, Efek.arc(k, s.far), 0)
+		s.part.Position = pos
+		while s.trail < k * s.far do -- ekor pelangi
+			local at = s.trail / s.far
+			s.trail += Efek.TRAIL_GAP
+			s.count += 1
+			local bead = table.clone(Efek.TRAIL)
+			bead.color = Efek.JEJAK[s.count % #Efek.JEJAK + 1]
+			grain(bead, s.from:Lerp(s.goal, at) + Vector3.new(0, Efek.arc(at, s.far), 0))
+		end
+		if k >= 1 then
+			sparks("kena", s.goal)
+			s.part:Destroy()
+			table.remove(shots, i)
+		end
+	end
+	for i = #live, 1, -1 do
+		local l = live[i]
+		l.age += dt
+		local x, y, z, size, clear = Efek.at(l.grain, l.age)
+		if x then
+			l.part.Size = if l.grain.shape ~= "bola" then Vector3.new(0.15, size, size) else Vector3.new(size, size, size)
+			l.part.Transparency = clear
+			l.part.CFrame = CFrame.new(l.base + Vector3.new(x, y, z)) * (if l.grain.shape == "gelang" then FLAT else CFrame.identity)
+		elseif l.age > l.grain.delay then
+			l.part.CFrame = AWAY
+			table.insert(spare[l.grain.shape], l.part)
+			live[i] = live[#live]
+			live[#live] = nil
+		end
+	end
+end
+
 local function float(pos: Vector3, text: string)
 	local p = orb(pos, 0.2, AMBER)
 	p.Transparency = 1
@@ -478,17 +717,13 @@ local function playEvent(e: any)
 			Anim.play(shooter.anim, "aksi")
 			local m = Rigs.LIST.Meriam.muzzle
 			start = shooter.base.Position + Vector3.new(m[1], m[2], m[3])
-			burst(start, 0.8, 3, 0.2, AMBER)
 		end
-		local seconds = math.clamp((goal - start).Magnitude / 130, 0.05, 0.6)
-		local ball = orb(start, 1.1, CREAM)
-		TweenService:Create(ball, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Position = goal }):Play()
-		Debris:AddItem(ball, seconds)
+		sparks("moncong", start)
+		shoot(start, goal)
 	elseif e.t == "gema" then
 		burst(pos, 4, 24, 0.45, Color3.fromRGB(120, 200, 214))
 	elseif e.t == "ledak" then
-		burst(pos, 4, 32, 0.6, AMBER)
-		burst(pos + Vector3.new(0, 4, 0), 2, 20, 0.8, CREAM)
+		sparks("ledak", pos)
 	elseif e.t == "bara" then
 		local maker = unitAt[e.lane * 100 + e.x]
 		if maker and maker.anim then
@@ -496,15 +731,18 @@ local function playEvent(e: any)
 		end
 		task.delay(0.4, function()
 			float(pos + Vector3.new(0, 4, 0), "+" .. e.n)
-			burst(pos + Vector3.new(0, 2, 0), 2, 6, 0.4, AMBER)
+			sparks("bara", pos + Vector3.new(0, 3, 0))
 		end)
 	elseif e.t == "mati" then
 		-- karakter beranimasi roboh dulu, baru menghilang di dalam kabut
 		task.delay(if Rigs.LIST[e.kind] then 0.5 else 0, function()
-			burst(pos, 2, if e.kind == "Gurita" then 26 else 8, 0.4, Color3.fromRGB(158, 140, 226))
+			sparks("mati", pos)
+			if e.kind == "Gurita" then
+				burst(pos, 2, 26, 0.5, Color3.fromRGB(158, 140, 226))
+			end
 		end)
 	elseif e.t == "hancur" then
-		burst(pos, 2, 9, 0.4, Color3.fromRGB(120, 110, 110))
+		sparks("hancur", pos)
 	elseif e.t == "kena" then
 		burst(Vector3.new(-9, 6, pos.Z), 3, 22, 0.5, CREAM)
 		say("Mercusuar diserang!", CORAL)
@@ -553,15 +791,19 @@ stateEvent.OnClientEvent:Connect(function(what: string, a: any, b: any)
 	coreFill.Size = UDim2.fromScale(state.core / Config.CORE_HP, 1)
 end)
 actionEvent:FireServer("siap")
-say("Pilih penjaga di bawah, lalu tekan petak dermaga.")
+say("Pilih penjaga, lalu ketuk petak. Geser layar untuk memutar kamera.")
 
 local unitClock = 0
 RunService.RenderStepped:Connect(function(dt)
-	placeCamera()
 	local now = os.clock()
+	beam:PivotTo(beamHome * CFrame.Angles(0, now * 0.35, 0))
+	local lead: EnemyView? = nil -- musuh terdepan, diikuti kamera depan dan belakang
 	for _, view in enemyViews do
 		view.pos = view.pos:Lerp(view.goal, 1 - math.exp(-9 * dt))
 		view.flinch = math.max(view.flinch - dt * 6, 0)
+		if not lead or view.pos.X < lead.pos.X then
+			lead = view
+		end
 		local pos = view.pos + Vector3.new(view.flinch * 0.5, 0, 0)
 		if view.anim then
 			Views.animate(view.puppet, CFrame.new(pos), Anim.step(view.anim, dt))
@@ -589,4 +831,6 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		unitClock = 0
 	end
+	stepEffects(dt)
+	placeCamera(dt, lead and lead.pos)
 end)

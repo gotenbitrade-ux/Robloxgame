@@ -13,7 +13,7 @@ local TICK = 0.1
 local RESULT_TIME = 10
 local ACTION_GAP = 0.08
 
-workspace.Terrain:FillBlock(CFrame.new(30, -14, 0), Vector3.new(400, 24, 320), Enum.Material.Water)
+workspace.Terrain:FillBlock(CFrame.new(30, -14, 0), Vector3.new(1000, 24, 1000), Enum.Material.Water)
 Views.world().Parent = workspace
 
 local remotes = Instance.new("Folder")

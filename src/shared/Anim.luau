@@ -87,6 +87,15 @@ local function crabShoot(t: number): Pose
 	return pose
 end
 
+-- ujung rambut rumput laut berayun bergantian; k = seberapa terbuka
+local function hair(pose: Pose, w: number, k: number)
+	for i = 1, 7 do
+		local a = 0.8 + (i - 1) * (TAU - 1.6) / 6
+		local out = k + sin(w * 2 - i * 0.9) * 0.13
+		pose["rambut" .. i] = { 0, 0, 0, -sin(a) * out, 0, cos(a) * out }
+	end
+end
+
 local function walk(t: number): Pose
 	local w = t * TAU / 1.6
 	local pose: Pose = {
@@ -101,6 +110,7 @@ local function walk(t: number): Pose
 		pose["lengan" .. i] = { 0, 0, 0, 0, 0, -sin(w) * s * 0.4 }
 		pose["tangan" .. i] = { 0, 0, 0, 0, 0, 0.15 + math.max(-sin(w) * s, 0) * 0.35 }
 	end
+	hair(pose, w, 0.1)
 	return pose
 end
 
@@ -118,6 +128,7 @@ local function hit(t: number): Pose
 		pose["lengan" .. i] = { 0, 0, 0, 0, 0, up * 2.3 + down * 0.7 }
 		pose["tangan" .. i] = { 0, 0, 0, 0, 0, up * 0.5 + down * 0.3 }
 	end
+	hair(pose, t * TAU, 0.1 + up * 0.15 + down * 0.5)
 	return pose
 end
 
@@ -140,6 +151,7 @@ local function die(t: number): Pose
 		pose["lengan" .. i] = { 0, 0, 0, -s * back * 0.7, 0, back * 1.5 }
 		pose["kaki" .. i] = { 0, 0, 0, 0, 0, back * (0.4 + 0.3 * i) }
 	end
+	hair(pose, 0, 0.1 + back * 0.6)
 	return pose
 end
 

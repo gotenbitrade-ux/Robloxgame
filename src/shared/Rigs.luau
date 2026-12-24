@@ -178,7 +178,8 @@ local function monster(): Rig
 		local c, s = math.cos(a), math.sin(a)
 		local color = greens[i % 3 + 1]
 		b.limb("kepala", { 0.7 + c * 0.4, 6.4, s * 0.4 }, { 0.6 + c * 1.35, 5.1, s * 1.5 }, 1.2, color, nil, nil, 0.5)
-		b.limb("kepala", { 0.6 + c * 1.2, 5.5, s * 1.35 }, { 0.6 + c * 1.6, 3.5, s * 1.75 }, 1, color, nil, nil, 0.4)
+		b.joint("rambut" .. (i + 1), "kepala", 0.6 + c * 1.2, 5.4, s * 1.35)
+		b.limb("rambut" .. (i + 1), { 0.6 + c * 1.2, 5.5, s * 1.35 }, { 0.6 + c * 1.6, 3.5, s * 1.75 }, 1, color, nil, nil, 0.4)
 	end
 	b.limb("kepala", { 1.1, 6.5, 0.15 }, { 1.85, 5.75, -0.35 }, 0.6, "kelpMuda", nil, nil, 0.35)
 	b.limb("kepala", { 1.1, 6.5, -0.1 }, { 1.8, 5.85, 0.45 }, 0.55, "kelp", nil, nil, 0.35)

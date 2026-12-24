@@ -40,6 +40,29 @@ for kind, rig in Rigs.LIST do
 	print(kind, #rig.parts .. " balok", "OK")
 end
 
+local Efek = require("../src/shared/Efek") :: any
+for _, name in Efek.NAMES do
+	local list = Efek.make(name)
+	check(#list > 0 and #list <= 60, "jumlah butir " .. name)
+	for _, g in list do
+		check(g.shape == "bola" or g.shape == "cincin" or g.shape == "gelang", "bentuk butir")
+		for t = 0, 2, 1 / 60 do
+			local x, y, z, size, clear = Efek.at(g, t)
+			if x then check(finite(x) and finite(y) and finite(z) and size >= 0 and clear >= 0 and clear <= 1, "butir " .. name) end
+		end
+		check(Efek.at(g, 2) == nil, "butir harus habis: " .. name)
+	end
+end
+
+local Kamera = require("../src/shared/Kamera") :: any
+for name, v in Kamera.VIEWS do
+	local x, y, z = Kamera.eye(v.yaw, v.pitch, 10)
+	check(math.abs(math.sqrt(x * x + y * y + z * z) - 10) < 1e-6, "jarak kamera " .. name)
+end
+check((Kamera.eye(Kamera.VIEWS.depan.yaw, 0, 1)) < -0.99 and (Kamera.eye(Kamera.VIEWS.belakang.yaw, 0, 1)) > 0.99, "sisi kamera")
+check(Kamera.turn(350, 10) == 20 and Kamera.turn(10, 350) == -20, "putaran terpendek")
+check(Kamera.blocked(-60, 0, 28, 0) and not Kamera.blocked(28, 90, 28, 0), "mercusuar menghalangi")
+
 local p = Anim.new("Ubur")
 for _ = 1, 60 do Anim.step(p, 1 / 60) end
 Anim.setBase(p, "serang"); check(p.clip == "serang", "mulai menyerang")

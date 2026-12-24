@@ -12,6 +12,8 @@ Game Roblox bertahan per jalur untuk satu pemain atau lebih. Jaga mercusuar dari
 
 Penjaga (selain Kembang Api) bisa dinaikkan sampai level 3 atau dibongkar.
 
+Kamera: geser layar untuk memutar 360°, cubit atau roda tetikus untuk mendekat, dan tombol kiri untuk sudut siap pakai.
+
 ## Publish otomatis
 
 Setiap perubahan di `main` diuji, dibangun, lalu dikirim ke Roblox. Isi dua secret di **Settings > Secrets and variables > Actions**:
@@ -28,6 +30,8 @@ Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place koson
 - `src/shared/Views.luau`: bentuk 3D
 - `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi (Lentera, Kepiting Meriam, Monster Rumput Laut)
 - `src/shared/Anim.luau`: gerakan tiap karakter
+- `src/shared/Efek.luau`: percikan tembakan, ledakan, dan jejak peluru
+- `src/shared/Kamera.luau`: kamera 360° dan sudut depan/belakang musuh
 - `src/server`, `src/client`: server dan tampilan pemain
 - `tests/balance.luau`: uji aturan dan bot
 - `tests/anim.luau`: uji sendi dan gerakan
