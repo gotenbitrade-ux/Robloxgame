@@ -447,7 +447,7 @@ local function playEvent(e: any)
 		burst(pos, 4, 24, 0.45, Color3.fromRGB(120, 200, 214))
 	elseif e.t == "ledak" then
 		burst(pos, 4, 32, 0.6, AMBER)
-		burst(pos + Vector3.new(0, 4, 0), 2, 20, 0.8, CORAL)
+		burst(pos + Vector3.new(0, 4, 0), 2, 20, 0.8, CREAM)
 	elseif e.t == "bara" then
 		float(pos + Vector3.new(0, 2, 0), "+" .. e.n)
 	elseif e.t == "mati" then
@@ -455,7 +455,7 @@ local function playEvent(e: any)
 	elseif e.t == "hancur" then
 		burst(pos, 2, 9, 0.4, Color3.fromRGB(120, 110, 110))
 	elseif e.t == "kena" then
-		burst(Vector3.new(-9, 6, pos.Z), 3, 22, 0.5, CORAL)
+		burst(Vector3.new(-9, 6, pos.Z), 3, 22, 0.5, CREAM)
 		say("Mercusuar diserang!", CORAL)
 	elseif e.t == "gelombang" then
 		shout("Gelombang " .. e.n, 2)
