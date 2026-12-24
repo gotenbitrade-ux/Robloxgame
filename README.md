@@ -40,7 +40,7 @@ Aturan, angka, karakter, gerakan, efek, dan peta diambil dari `src/shared` dan `
 cd alat/web && npm ci && npm test && npm run build
 ```
 
-Hasilnya folder `dist/web`: berkas statis yang bisa ditaruh di hosting mana pun. Setiap perubahan di `main` terbit otomatis ke branch `web-rilis`, lalu disajikan Worker Cloudflare `mercusuar` (`web/worker.js`) di https://mercusuar.bitrade.homes. Butuh `lune` di PATH (atau `LUNE=/jalur/ke/lune`). Yang terpisah dari Roblox hanya tampilan: tombol, cahaya, dan simpanan rekor (di perangkat pemain).
+Hasilnya folder `dist/web`: berkas statis yang bisa ditaruh di hosting mana pun. Setiap perubahan di `main` terbit otomatis ke branch `web-rilis`, lalu disajikan Worker Cloudflare `mercusuar` (`web/worker.js`) di https://mercusuar.alamgrup21.workers.dev. Butuh `lune` di PATH (atau `LUNE=/jalur/ke/lune`). Yang terpisah dari Roblox hanya tampilan: tombol, cahaya, dan simpanan rekor (di perangkat pemain).
 
 ## Isi repo
 
