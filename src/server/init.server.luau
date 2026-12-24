@@ -118,7 +118,7 @@ end
 local function packEnemies()
 	local out = {}
 	for _, e in sim.enemies do
-		table.insert(out, { e.id, e.kind, e.lane, math.floor(e.x * 100) / 100, math.ceil(e.hp / e.maxHp * 100), e.slow > 0 })
+		table.insert(out, { e.id, e.kind, e.lane, math.floor(e.x * 100) / 100, math.ceil(e.hp / e.maxHp * 100), e.slow > 0, e.biting })
 	end
 	return out
 end

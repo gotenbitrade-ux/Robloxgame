@@ -18,8 +18,8 @@ Config.SELL_RATE = 0.5
 
 Config.UNIT_ORDER = { "Tungku", "Meriam", "Genderang", "Jangkar", "KembangApi" }
 Config.UNITS = {
-	Tungku = { name = "Tungku", cost = 50, hp = 80, info = "Menghasilkan Bara", income = 25, every = 9 },
-	Meriam = { name = "Meriam Garam", cost = 100, hp = 110, info = "Menembak lurus", damage = 22, every = 1.4 },
+	Tungku = { name = "Lentera", cost = 50, hp = 80, info = "Menghasilkan Bara", income = 25, every = 9 },
+	Meriam = { name = "Kepiting Meriam", cost = 100, hp = 110, info = "Menembak lurus", damage = 22, every = 1.4 },
 	Genderang = {
 		name = "Genderang", cost = 125, hp = 160, info = "Memukul & melambatkan 3 jalur",
 		damage = 16, every = 1.8, radius = 1.7, slow = 1.5,
@@ -32,7 +32,7 @@ Config.UNITS = {
 }
 
 Config.ENEMIES = {
-	Ubur = { name = "Ubur Kabut", hp = 120, speed = 0.3, attack = 18, core = 10, reward = 8 },
+	Ubur = { name = "Monster Rumput Laut", hp = 120, speed = 0.3, attack = 18, core = 10, reward = 8 },
 	Kepiting = { name = "Kepiting Karat", hp = 380, speed = 0.2, attack = 30, core = 20, reward = 18 },
 	-- Belut pindah ke jalur sebelah satu kali di tengah jalan
 	Belut = { name = "Belut Kilat", hp = 95, speed = 0.62, attack = 14, core = 10, reward = 10, switchAt = 6 },

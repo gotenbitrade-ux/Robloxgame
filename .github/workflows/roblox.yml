@@ -21,7 +21,7 @@ jobs:
           unzip -qo rojo.zip && unzip -qo luau.zip && chmod +x rojo luau
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Uji aturan game
-        run: luau tests/balance.luau
+        run: luau tests/balance.luau && luau tests/anim.luau
       - name: Bangun file game
         run: rojo build -o game.rbxl
       - uses: actions/upload-artifact@v4

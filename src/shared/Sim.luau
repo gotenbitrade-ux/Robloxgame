@@ -9,6 +9,7 @@ export type Unit = {
 export type Enemy = {
 	id: number, kind: string, lane: number, x: number,
 	hp: number, maxHp: number, slow: number, switched: boolean, timer: number,
+	biting: boolean, -- sedang menyerang penjaga (untuk animasi)
 }
 
 function Sim.new(config: any, seed: number?)
@@ -187,6 +188,7 @@ function Sim._spawn(self: SimT, kind: string, lane: number, x: number)
 	self.enemies[id] = {
 		id = id, kind = kind, lane = lane, x = x, hp = hp, maxHp = hp,
 		slow = 0, switched = false, timer = def.summonEvery or 0,
+		biting = false,
 	}
 end
 
@@ -201,7 +203,7 @@ function Sim._hurt(self: SimT, enemy: Enemy, damage: number)
 		for pid, money in self.players do
 			self.players[pid] = money + reward
 		end
-		self:_emit({ t = "mati", lane = enemy.lane, x = enemy.x, kind = enemy.kind })
+		self:_emit({ t = "mati", lane = enemy.lane, x = enemy.x, kind = enemy.kind, id = enemy.id })
 	end
 end
 
@@ -316,6 +318,7 @@ function Sim._stepEnemy(self: SimT, enemy: Enemy, dt: number)
 		end
 	end
 	local rate = if enemy.slow > 0 then 0.5 else 1
+	enemy.biting = blocker ~= nil
 	if blocker then
 		blocker.hp -= def.attack * rate * dt
 		if blocker.hp <= 0 then

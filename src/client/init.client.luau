@@ -9,6 +9,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Views = require(Shared:WaitForChild("Views")) :: any
+local Anim = require(Shared:WaitForChild("Anim")) :: any
+local Rigs = require(Shared:WaitForChild("Rigs")) :: any
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local stateEvent = remotes:WaitForChild("State") :: RemoteEvent
 local actionEvent = remotes:WaitForChild("Action") :: RemoteEvent
@@ -305,8 +307,11 @@ tiles.ChildAdded:Connect(setupTile)
 
 ---------------------------------------------------------------- objek bergerak
 type Bar = { gui: BillboardGui, fill: Frame }
-type UnitView = { model: Model, level: number, bar: Bar }
-type EnemyView = { model: Model, bar: Bar, pos: Vector3, goal: Vector3, seed: number }
+-- puppet + anim hanya ada pada karakter beranimasi (Rigs.luau)
+type UnitView = { model: Model, level: number, bar: Bar, base: CFrame, cell: number, puppet: any, anim: any }
+type EnemyView = { model: Model, bar: Bar, pos: Vector3, goal: Vector3, seed: number, hp: number, flinch: number, puppet: any, anim: any }
+local unitAt: { [number]: UnitView } = {} -- kunci: jalur * 100 + petak
+local dying: { [EnemyView]: number } = {}
 local unitViews: { [number]: UnitView } = {}
 local enemyViews: { [number]: EnemyView } = {}
 
@@ -349,17 +354,25 @@ local function syncUnits(list: { any })
 		local id, kind, lane, col, level, hp = u[1], u[2], u[3], u[4], u[5], u[6]
 		seen[id] = true
 		local view = unitViews[id]
-		if view and view.level ~= level then
+		local upgraded = view and view.level ~= level
+		if upgraded then
 			view.model:Destroy()
 			view = nil :: any
 		end
 		if not view then
 			local model = Views.unit(kind, level) :: Model
-			model:PivotTo(CFrame.new(Views.at(lane, col) :: Vector3))
+			local base = CFrame.new(Views.at(lane, col) :: Vector3)
+			model:PivotTo(base)
 			model.Parent = folder
 			clickable(model, lane, col)
-			view = { model = model, level = level, bar = healthBar(model, 7, Color3.fromRGB(122, 206, 140)) }
+			local puppet = Views.puppet(model)
+			view = {
+				model = model, level = level, bar = healthBar(model, 7, Color3.fromRGB(122, 206, 140)),
+				base = base, cell = lane * 100 + col, puppet = puppet,
+				anim = puppet and Anim.new(kind, if upgraded then "aksi" else "muncul"),
+			}
 			unitViews[id] = view
+			unitAt[view.cell] = view
 		end
 		setBar(view.bar, hp)
 	end
@@ -367,14 +380,17 @@ local function syncUnits(list: { any })
 		if not seen[id] then
 			view.model:Destroy()
 			unitViews[id] = nil
+			if unitAt[view.cell] == view then
+				unitAt[view.cell] = nil
+			end
 		end
 	end
 end
 
-local function syncEnemies(list: { any })
+local function syncEnemies(list: { any }, died: { [number]: boolean })
 	local seen: { [number]: boolean } = {}
 	for _, e in list do
-		local id, kind, lane, x, hp = e[1], e[2], e[3], e[4], e[5]
+		local id, kind, lane, x, hp, biting = e[1], e[2], e[3], e[4], e[5], e[7]
 		seen[id] = true
 		local goal = Views.at(lane, x)
 		local view = enemyViews[id]
@@ -383,16 +399,34 @@ local function syncEnemies(list: { any })
 			ghost(model)
 			model:PivotTo(CFrame.new(goal))
 			model.Parent = folder
-			view = { model = model, bar = healthBar(model, if kind == "Gurita" then 12 else 6, CORAL), pos = goal, goal = goal, seed = id }
+			local puppet = Views.puppet(model)
+			local height = if puppet then puppet.height elseif kind == "Gurita" then 12 else 6
+			view = {
+				model = model, bar = healthBar(model, height, CORAL), pos = goal, goal = goal, seed = id,
+				hp = hp, flinch = 0, puppet = puppet, anim = puppet and Anim.new(kind),
+			}
 			enemyViews[id] = view
 		end
 		view.goal = goal
+		if hp < view.hp then
+			view.flinch = 1
+		end
+		view.hp = hp
+		if view.anim then
+			Anim.setBase(view.anim, if biting then "serang" else "diam")
+		end
 		setBar(view.bar, hp)
 	end
 	for id, view in enemyViews do
 		if not seen[id] then
-			view.model:Destroy()
 			enemyViews[id] = nil
+			if view.anim and died[id] then
+				view.bar.gui.Enabled = false
+				Anim.play(view.anim, "mati")
+				dying[view] = 1
+			else
+				view.model:Destroy()
+			end
 		end
 	end
 end
@@ -438,7 +472,14 @@ local function playEvent(e: any)
 	local pos = if e.lane then Views.at(e.lane, e.x) + Vector3.new(0, 2.4, 0) else Vector3.zero
 	if e.t == "tembak" then
 		local goal = Views.at(e.lane, e.to) + Vector3.new(0, 2.4, 0)
+		local shooter = unitAt[e.lane * 100 + e.x]
 		local start = pos + Vector3.new(3, 0, 0)
+		if shooter and shooter.anim then
+			Anim.play(shooter.anim, "aksi")
+			local m = Rigs.LIST.Meriam.muzzle
+			start = shooter.base.Position + Vector3.new(m[1], m[2], m[3])
+			burst(start, 0.8, 3, 0.2, AMBER)
+		end
 		local seconds = math.clamp((goal - start).Magnitude / 130, 0.05, 0.6)
 		local ball = orb(start, 1.1, CREAM)
 		TweenService:Create(ball, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Position = goal }):Play()
@@ -449,9 +490,19 @@ local function playEvent(e: any)
 		burst(pos, 4, 32, 0.6, AMBER)
 		burst(pos + Vector3.new(0, 4, 0), 2, 20, 0.8, CREAM)
 	elseif e.t == "bara" then
-		float(pos + Vector3.new(0, 2, 0), "+" .. e.n)
+		local maker = unitAt[e.lane * 100 + e.x]
+		if maker and maker.anim then
+			Anim.play(maker.anim, "aksi")
+		end
+		task.delay(0.4, function()
+			float(pos + Vector3.new(0, 4, 0), "+" .. e.n)
+			burst(pos + Vector3.new(0, 2, 0), 2, 6, 0.4, AMBER)
+		end)
 	elseif e.t == "mati" then
-		burst(pos, 2, if e.kind == "Gurita" then 26 else 8, 0.4, Color3.fromRGB(158, 140, 226))
+		-- karakter beranimasi roboh dulu, baru menghilang di dalam kabut
+		task.delay(if Rigs.LIST[e.kind] then 0.5 else 0, function()
+			burst(pos, 2, if e.kind == "Gurita" then 26 else 8, 0.4, Color3.fromRGB(158, 140, 226))
+		end)
 	elseif e.t == "hancur" then
 		burst(pos, 2, 9, 0.4, Color3.fromRGB(120, 110, 110))
 	elseif e.t == "kena" then
@@ -476,7 +527,13 @@ stateEvent.OnClientEvent:Connect(function(what: string, a: any, b: any)
 	if state.units then
 		syncUnits(state.units)
 	end
-	syncEnemies(state.enemies)
+	local died: { [number]: boolean } = {}
+	for _, e in state.events do
+		if e.t == "mati" then
+			died[e.id] = true
+		end
+	end
+	syncEnemies(state.enemies, died)
 	for _, e in state.events do
 		playEvent(e)
 	end
@@ -498,12 +555,38 @@ end)
 actionEvent:FireServer("siap")
 say("Pilih penjaga di bawah, lalu tekan petak dermaga.")
 
+local unitClock = 0
 RunService.RenderStepped:Connect(function(dt)
 	placeCamera()
 	local now = os.clock()
 	for _, view in enemyViews do
 		view.pos = view.pos:Lerp(view.goal, 1 - math.exp(-9 * dt))
-		local bob = math.sin(now * 3 + view.seed) * 0.35 + 0.35
-		view.model:PivotTo(CFrame.new(view.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, math.sin(now * 2 + view.seed) * 0.12, 0))
+		view.flinch = math.max(view.flinch - dt * 6, 0)
+		local pos = view.pos + Vector3.new(view.flinch * 0.5, 0, 0)
+		if view.anim then
+			Views.animate(view.puppet, CFrame.new(pos), Anim.step(view.anim, dt))
+		else
+			local bob = math.sin(now * 3 + view.seed) * 0.35 + 0.35
+			view.model:PivotTo(CFrame.new(pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, math.sin(now * 2 + view.seed) * 0.12, 0))
+		end
+	end
+	for view, left in dying do
+		dying[view] = left - dt
+		if left <= dt then
+			view.model:Destroy()
+			dying[view] = nil
+		else
+			Views.animate(view.puppet, CFrame.new(view.pos), Anim.step(view.anim, dt))
+		end
+	end
+	-- penjaga cukup 30 kali per detik supaya ringan di HP
+	unitClock += dt
+	if unitClock >= 1 / 30 then
+		for _, view in unitViews do
+			if view.anim then
+				Views.animate(view.puppet, view.base, Anim.step(view.anim, unitClock))
+			end
+		end
+		unitClock = 0
 	end
 end)

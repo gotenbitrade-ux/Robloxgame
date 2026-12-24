@@ -4,8 +4,8 @@ Game Roblox bertahan per jalur untuk satu pemain atau lebih. Jaga mercusuar dari
 
 | Penjaga | Bara | Fungsi |
 | --- | --- | --- |
-| Tungku | 50 | Menghasilkan Bara |
-| Meriam Garam | 100 | Menembak lurus di jalurnya |
+| Lentera | 50 | Menghasilkan Bara |
+| Kepiting Meriam | 100 | Menembak lurus di jalurnya |
 | Genderang | 125 | Memukul dan melambatkan 3 jalur |
 | Jangkar | 60 | Penghalang kuat |
 | Kembang Api | 150 | Meledak sekali di area luas |
@@ -26,5 +26,8 @@ Isi place di Roblox **ditimpa** oleh versi dari repo ini, jadi pakai place koson
 - `src/shared/Config.luau`: semua angka keseimbangan
 - `src/shared/Sim.luau`: aturan permainan
 - `src/shared/Views.luau`: bentuk 3D
+- `src/shared/Rigs.luau`: bentuk dan sendi karakter beranimasi (Lentera, Kepiting Meriam, Monster Rumput Laut)
+- `src/shared/Anim.luau`: gerakan tiap karakter
 - `src/server`, `src/client`: server dan tampilan pemain
 - `tests/balance.luau`: uji aturan dan bot
+- `tests/anim.luau`: uji sendi dan gerakan
