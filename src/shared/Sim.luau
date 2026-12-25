@@ -11,6 +11,7 @@ export type Unit = {
 export type Enemy = {
 	id: number, kind: string, lane: number, x: number,
 	hp: number, maxHp: number, slow: number, switched: boolean, timer: number,
+	bare: boolean, -- besinya sudah dicabut Siput Magnet
 	biting: boolean, -- sedang menyerang penjaga (untuk animasi)
 }
 
@@ -32,6 +33,7 @@ function Sim.new(config: any, seed: number?)
 	for lane = 1, config.LANES do
 		self.horns[lane] = true
 	end
+	self.lobs = {} :: { { lane: number, x: number, time: number, damage: number, radius: number } } -- batu Penyu yang masih di udara
 	self.sweeps = {} :: { { lane: number, x: number, hit: { [number]: boolean } } }
 	self.toughness = 1 -- pengali nyawa musuh, lihat setMap
 	self.map = ""
@@ -202,7 +204,7 @@ function Sim.sell(self: SimT, pid: any, lane: any, col: any): (boolean, string)
 	if unit.owner ~= pid and self.players[unit.owner] ~= nil then
 		return false, "Ini milik pemain lain"
 	end
-	if unit.kind == "KembangApi" then
+	if unit.kind == "KembangApi" or unit.kind == "Obor" then
 		return false, "Sumbunya sudah menyala"
 	end
 	-- penjaga yang rusak dihargai lebih rendah
@@ -220,7 +222,7 @@ function Sim._spawn(self: SimT, kind: string, lane: number, x: number)
 	self.enemies[id] = {
 		id = id, kind = kind, lane = lane, x = x, hp = hp, maxHp = hp,
 		slow = 0, switched = false, timer = def.summonEvery or 0,
-		biting = false,
+		biting = false, bare = false,
 	}
 end
 
@@ -392,6 +394,52 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 			self:_removeUnit(unit)
 			self:_emit({ t = "hancur", lane = unit.lane, x = unit.col })
 		end
+	elseif unit.kind == "Penyu" then
+		local target: Enemy? = nil
+		for _, enemy in self.enemies do
+			if enemy.lane == unit.lane and enemy.x >= unit.col + def.near and enemy.x <= unit.col + def.range + 0.5 then
+				if not target or enemy.x < target.x then
+					target = enemy
+				end
+			end
+		end
+		if not target then
+			unit.timer = 0
+			return
+		end
+		unit.timer = def.every
+		-- membidik tempat musuh nanti berada saat batunya jatuh
+		local foe = self.config.ENEMIES[target.kind]
+		local walk = if target.biting then 0 else foe.speed * (if target.slow > 0 then 0.5 else 1) * def.flight
+		local spot = target.x - walk
+		table.insert(self.lobs, { lane = unit.lane, x = spot, time = def.flight, damage = def.damage * power, radius = def.radius })
+		self:_emit({ t = "lontar", lane = unit.lane, x = unit.col, to = spot })
+	elseif unit.kind == "Obor" then
+		self:_removeUnit(unit)
+		self:_emit({ t = "bakar", lane = unit.lane, x = unit.col })
+		for _, enemy in table.clone(self.enemies) do
+			if enemy.lane == unit.lane then
+				self:_hurt(enemy, def.damage)
+			end
+		end
+	elseif unit.kind == "Magnet" then
+		local target: Enemy? = nil
+		for _, enemy in self.enemies do
+			local near = math.abs(enemy.lane - unit.lane) <= 1 and enemy.x >= unit.col - 1 and enemy.x <= unit.col + def.reach
+			if near and not enemy.bare and self.config.ENEMIES[enemy.kind].metal then
+				if not target or enemy.x < target.x then
+					target = enemy
+				end
+			end
+		end
+		if not target then
+			unit.timer = 0
+			return
+		end
+		unit.timer = def.every / power
+		target.bare = true
+		self:_emit({ t = "cabut", lane = unit.lane, x = unit.col, dari = target.lane, to = target.x })
+		self:_hurt(target, target.maxHp * def.strip)
 	elseif unit.kind == "Setrum" then
 		-- sasaran pertama di jalurnya sendiri, lalu melompat ke musuh terdekat yang belum tersambar
 		local target: Enemy? = nil
@@ -492,7 +540,7 @@ function Sim._stepEnemy(self: SimT, enemy: Enemy, dt: number)
 	local rate = if enemy.slow > 0 then 0.5 else 1
 	enemy.biting = blocker ~= nil
 	if blocker then
-		blocker.hp -= def.attack * rate * dt
+		blocker.hp -= def.attack * (if enemy.bare then self.config.UNITS.Magnet.dull else 1) * rate * dt
 		if blocker.hp <= 0 then
 			self:_removeUnit(blocker)
 			self:_emit({ t = "hancur", lane = blocker.lane, x = blocker.col })
@@ -573,6 +621,18 @@ function Sim.step(self: SimT, dt: number)
 	end
 
 	self:_stepSweeps(dt)
+	for i = #self.lobs, 1, -1 do
+		local lob = self.lobs[i]
+		lob.time -= dt
+		if lob.time <= 0 then
+			table.remove(self.lobs, i)
+			for _, enemy in table.clone(self.enemies) do
+				if enemy.lane == lob.lane and math.abs(enemy.x - lob.x) <= lob.radius then
+					self:_hurt(enemy, lob.damage)
+				end
+			end
+		end
+	end
 
 	if self.coreHp <= 0 then
 		self.phase = "lose"

@@ -204,6 +204,14 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
       tambah({ jenis: 1, p: geser(0.4), v: new T.Vector3(acak(18, 48), Math.cos(a) * s + 2, Math.sin(a) * s), dari: acak(0.05, 0.1), ke: 0.02, umur: acak(0.18, 0.5), panas: acak(0.9, 1.4), seret: 3, jatuh: 26, c: MESIU, panjang: 0.022 });
     }
   }
+  // semburan api setinggi badan di satu petak; dipanggil berurutan sepanjang jalur oleh Lobster Obor
+  const semburApi = (p) => {
+    for (let i = 0, m = Math.max(3, Math.round(9 * hemat(1))); i < m; i++) {
+      tambah({ p: p.clone().add(new T.Vector3(acak(-2.6, 2.6), acak(0, 1.4), acak(-2.2, 2.2))), v: new T.Vector3(acak(4, 16), acak(3, 11), acak(-3, 3)), dari: 0.9, ke: acak(2, 3.3), umur: acak(0.45, 0.95), panas: acak(1, 1.5), seret: 3, naik: 2, c: MESIU, pekat: 0.8 });
+    }
+    percik(p, 7, 1.6);
+    lampu.position.copy(p).y += 3; terang = Math.max(terang, 6); getar = Math.max(getar, 0.16);
+  };
   // kabut beku: jejak tembakan Cumi Beku dan ledakan salju kecil di sasarannya
   const SALJU = new T.Color(0.72, 0.86, 1);
   const beku = (p, n = 1, kuat = 1) => {
@@ -272,5 +280,5 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     for (const a of [aP, aA, aB, aC, aV]) a.needsUpdate = true;
   }
   const bersih = () => { isi = []; udara = []; semburan.length = 0; puing = []; terang = getar = 0; for (const x of noda) { x.sisa = 0; x.m.visible = false; } };
-  return { meledak, embus, sapuan, isiUdara, debuBatu, tembak, ekor, beku, hantam, percik, langkah, bersih, getar: () => getar };
+  return { meledak, embus, sapuan, isiUdara, debuBatu, tembak, ekor, beku, semburApi, hantam, percik, langkah, bersih, getar: () => getar };
 }

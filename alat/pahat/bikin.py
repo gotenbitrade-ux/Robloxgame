@@ -24,6 +24,15 @@ def pack(list_, cell=0):
         a[i] = (q['p'], np.asarray(q['r'], 'f4').ravel(), h, SHAPE[q['b']], q['y'], q.get('seed', 0), q.get('o', .12), q.get('k', .1))
     return a
 
+def sel(v, f):
+    """Jarak ke batas sel acak (Worley F2 - F1): 0 di sela sisik, besar di tengahnya."""
+    p = np.asarray(v) * f; c = np.floor(p); d = []
+    for o in np.ndindex(3, 3, 3):
+        q = c + np.array(o) - 1
+        h = np.sin(q @ np.array([[127.1, 269.5, 113.5], [311.7, 183.3, 271.9], [74.7, 246.1, 124.6]])) * 43758.5453
+        d.append(np.linalg.norm(q + .15 + .7 * (h - np.floor(h)) - p, axis=1))
+    d = np.sort(np.array(d), axis=0)
+    return d[1] - d[0]
 def noise(v, f, s=0):
     x = v * f
     return (np.sin(x[:, 0] * 1.7 + 1.3 * np.sin(x[:, 1] * 1.1 + s) + s) + np.sin(x[:, 1] * 2.1 + 1.1 * np.sin(x[:, 2] * 1.3) + 2 * s) + np.sin(x[:, 2] * 1.9 + 1.2 * np.sin(x[:, 0] * .9 + s))) / 3
@@ -186,7 +195,7 @@ def kulit_gurita(v, n, ao):
     k = np.clip(-n[:, 1] * 1.2 - .1, 0, 1)[:, None]; col = col * (1 - .75 * k) + np.array([168, 88, 122]) / 255 * .75 * k
     return np.clip(col * (.30 + .70 * ao)[:, None], 0, 1)
 
-BARU = ('Hantu', 'Setrum', 'Kepiting', 'Belut', 'Gurita', 'Kerang', 'KudaLaut', 'Cumi', 'Sungut', 'Duri') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
+BARU = ('Hantu', 'Setrum', 'Kepiting', 'Belut', 'Gurita', 'Kerang', 'KudaLaut', 'Cumi', 'Sungut', 'Duri', 'Penyu', 'Obor', 'Magnet') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
 def rig(kind, r, colors):
     piv = {j['name']: np.array(j['pivot']) for j in r['joints']}; scene = []; groups = {}
     for i, q in enumerate(r['parts']):
@@ -194,6 +203,11 @@ def rig(kind, r, colors):
         p = {'p': q['pos'], 'r': euler(*q['rot']), 's': q['size'], 'b': q['shape'], 'c': colors[c], 'seed': float(rng.random()), 'y': DAGING, 'k': .25, 'o': .14}
         if c.startswith('karat') : p.update(y=KARAT, k=.03 if q['shape'] != 'bola' else .1, o=.1)
         elif c in ('sirip', 'mataKuning'): p.update(y=JELI, k=.12)
+        elif c == 'besiTua': p.update(y=SPIRAL, k=0)
+        elif c in ('tempurung', 'tempurungTepi'): p.update(y=BATU, k=.06, o=.2)
+        elif c == 'kayuMerah': p.update(y=KAYU, k=.04, o=.08)
+        elif c == 'janggut': p.update(y=KAYU, k=.14)
+        elif c in ('lobster', 'lobsterMuda'): p.update(k=.08)
         elif c in ('siripSungut', 'anemon'): p.update(y=JELI, k=.12)
         elif c == 'karangDuri': p.update(y=KARANG, k=.4)
         elif c == 'duriGading': p.update(y=DURI, k=.12)
@@ -225,7 +239,7 @@ def rig(kind, r, colors):
         elif kind == 'Meriam' and q['joint'] == 'cangkang': p.update(y=SPIRAL, k=0)
         scene.append(p)
         if mat in ('neon', 'kaca') or c in ('hitam', 'putih'): continue
-        groups.setdefault((q['joint'], mat or '', 'cangkang' if p['y'] == SPIRAL else c), []).append(p)
+        groups.setdefault((q['joint'], mat or '', 'cangkang' if p['y'] == SPIRAL and kind == 'Meriam' else c), []).append(p)
     if kind == 'Kerang': # rusuk-rusuk dasar diganti dua lembar cangkang bergelombang
         scene = [q for q in scene if q['c'] != colors['kulitKerang']]
         for (joint, mat, c) in list(groups):
@@ -263,6 +277,18 @@ def rig(kind, r, colors):
         if c == 'siripSungut': col = np.clip(ramp(np.linalg.norm((v - np.array([-.3, 3.3, 0])) * np.array([.9, 1, 1]), axis=1), [(1.7, (92, 56, 136)), (2.7, (168, 96, 160)), (3.6, (255, 172, 92))]) * (.5 + .5 * ao)[:, None], 0, 1)
         if c == 'duriGading': col = np.clip(ramp(v[:, 1] + .5 * np.hypot(v[:, 0], v[:, 2]) * .3, [(1.0, (206, 48, 80)), (1.7, (236, 150, 124)), (2.2, (252, 230, 196))]) * (.4 + .6 * ao)[:, None], 0, 1)
         if c == 'karangDuri': col = np.clip(np.array([[206, 46, 92]]) / 255 * (1 + .28 * noise(v, 1.6, 4))[:, None] * (.30 + .70 * ao)[:, None] + np.array([[.10, .05, 0]]) * np.clip(np.hypot(v[:, 0], v[:, 2]) - 2.4, 0, 1)[:, None], 0, 1)
+        if c == 'besiTua': col = np.clip(ramp(noise(v, 1.8, 3), [(-.7, (66, 60, 66)), (.2, (98, 90, 94)), (.8, (150, 96, 62))]) * (.24 + .76 * ao)[:, None], 0, 1)
+        if c == 'penyu': # sisik hijau zaitun dengan sela krem
+            k = np.clip((sel(v, 1.75) - .10) * 9, 0, 1)[:, None] * np.clip((nn[:, 1] + .75) * 1.6, .25, 1)[:, None]
+            col = np.clip((np.array([[222, 194, 122]]) * (1 - k) + np.array([[92, 116, 62]]) * k) / 255 * (.36 + .64 * ao)[:, None], 0, 1)
+        if c == 'tempurung': # lempeng besar dengan alur gelap
+            g = np.clip((sel(v * [1, .6, 1], .62) - .03) * 9, 0, 1)[:, None]
+            col = np.clip(ramp(noise(v, 1.1, 2), [(-.8, (104, 80, 78)), (0, (140, 108, 94)), (.8, (172, 136, 100))]) * (.28 + .72 * ao)[:, None] * (.35 + .65 * g), 0, 1)
+        if c in ('lobster', 'lobsterMuda'): # sela pelat menyala seperti bara
+            d = ramp(noise(v, 1.5, 4), [(-.8, (112, 18, 40)), (0, (170, 30, 40)), (.8, (206, 48, 40))]) if c == 'lobster' else ramp(-v[:, 0] if joint == 'ekor' else noise(v, 1.4, 2), [(3.2, (196, 44, 36)), (4.4, (255, 176, 48))] if joint == 'ekor' else [(-.8, (224, 84, 44)), (.8, (250, 150, 84))])
+            k = np.clip((.30 - ao) * 5, 0, 1)[:, None]; col = np.clip(d * (.62 + .38 * ao)[:, None] * (1 - k) + np.array([[1., .52, .10]]) * k * .95, 0, 1)
+        if c == 'siput':
+            b_ = np.clip((noise(v, 3.4, 6) - .52) * 9, 0, 1)[:, None] * .5; col = np.clip((np.array([[196, 150, 222]]) * (1 - b_) + np.array([[118, 78, 160]]) * b_) / 255 * (.42 + .58 * ao)[:, None], 0, 1)
         if c == 'gurita': col = kulit_gurita(v, nn, ao)
         if c == 'sirip': col = np.clip(ramp(noise(v, 2.4, 5), [(-.6, (255, 150, 20)), (.1, (255, 196, 36)), (.7, (255, 232, 110))]) * (.5 + .5 * ao)[:, None], 0, 1)
         if c in ('toska',): # buntal: punggung berbintik

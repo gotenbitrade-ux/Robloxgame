@@ -19,7 +19,7 @@ Config.SELL_RATE = 0.5
 -- nyawa musuh per peta, dari yang termudah; peta yang tidak tertulis = 1
 Config.MAP_HP = { Teras = 1, Kapal = 1.3, Gua = 1.6, Kota = 2, Beku = 2.2, Dermaga = 2.5 }
 
-Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Cumi", "KudaLaut", "Kerang", "Setrum", "Sungut", "Duri" }
+Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Cumi", "KudaLaut", "Kerang", "Setrum", "Sungut", "Duri", "Penyu", "Obor", "Magnet" }
 Config.UNITS = {
 	Tungku = { name = "Lentera", cost = 50, hp = 80, info = "Menghasilkan Bara", income = 25, every = 9 },
 	Meriam = { name = "Kepiting Meriam", cost = 100, hp = 110, info = "Menembak lurus sejauh 4 petak", damage = 22, every = 1.4, range = 4 },
@@ -65,6 +65,20 @@ Config.UNITS = {
 		name = "Karang Duri", cost = 100, hp = 300, info = "Melukai yang menginjaknya", unlock = "Gua",
 		damage = 20, every = 0.9, radius = 0.6, ground = true, crush = 250,
 	},
+	-- hadiah menang di Kota Tenggelam. Batu Penyu jatuh setelah `flight` detik dan mengenai semua musuh di dekatnya
+	Penyu = {
+		name = "Penyu Ketapel", cost = 175, hp = 320, info = "Melontar batu sampai 6 petak", unlock = "Kota",
+		damage = 45, every = 3, range = 6, near = 1.5, flight = 0.85, radius = 0.9,
+	},
+	Obor = {
+		name = "Lobster Obor", cost = 125, hp = 200, info = "Membakar satu jalur, sekali pakai", unlock = "Kota", once = true,
+		damage = 420, fuse = 0.9,
+	},
+	-- hadiah menang di Teluk Beku. Besi yang dicabut mengurangi nyawa dan serangan musuh
+	Magnet = {
+		name = "Siput Magnet", cost = 125, hp = 200, info = "Mencabut besi Kepiting dan Hantu", unlock = "Beku",
+		every = 7, reach = 3.5, strip = 0.45, dull = 0.4,
+	},
 }
 
 -- Terompet Kabut: satu per jalur, sekali pakai, meniup otomatis saat musuh sampai di ujung jalur
@@ -72,13 +86,13 @@ Config.HORN = { speed = 9, damage = 1500 }
 
 Config.ENEMIES = {
 	Ubur = { name = "Monster Rumput Laut", hp = 120, speed = 0.3, attack = 18, core = 10, reward = 8 },
-	Kepiting = { name = "Kepiting Karat", hp = 380, speed = 0.2, attack = 30, core = 20, reward = 18 },
+	Kepiting = { name = "Kepiting Karat", hp = 380, speed = 0.2, attack = 30, core = 20, reward = 18, metal = true },
 	-- Belut pindah ke jalur sebelah satu kali di tengah jalan
 	Belut = { name = "Belut Kilat", hp = 95, speed = 0.62, attack = 14, core = 10, reward = 10, switchAt = 6 },
 	-- Gurita memanggil Ubur di jalur sebelah
 	Gurita = { name = "Gurita Kelam", hp = 2600, speed = 0.13, attack = 70, core = 60, reward = 120, summonEvery = 9, boss = true },
 	-- Hantu melayang menembus Batu Kantuk; penjaga lain tetap menahannya
-	Hantu = { name = "Hantu Pelaut", hp = 240, speed = 0.26, attack = 26, core = 15, reward = 16, phases = "Jangkar" },
+	Hantu = { name = "Hantu Pelaut", hp = 240, speed = 0.26, attack = 26, core = 15, reward = 16, phases = "Jangkar", metal = true },
 }
 
 -- musuh khas peta, ditambahkan ke tiap gelombang

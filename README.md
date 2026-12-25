@@ -16,8 +16,11 @@ Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pema
 | Ubur Listrik | 175 | Sambaran melompat ke 3 musuh; terbuka setelah menang di Kapal Karam |
 | Ikan Sungut | 75 | Musuh di petak sekitarnya menerima 30% luka lebih besar, dan Hantu Pelaut tidak bisa menembus batu; terbuka setelah menang di Gua Kristal |
 | Karang Duri | 100 | Melukai musuh yang menginjaknya, tidak bisa dimakan; hancur oleh bos; terbuka setelah menang di Gua Kristal |
+| Penyu Ketapel | 175 | Melontar batu sampai 6 petak dan mengenai semua musuh di dekat jatuhnya; terbuka setelah menang di Kota Tenggelam |
+| Lobster Obor | 125 | Membakar satu jalur penuh, sekali pakai; terbuka setelah menang di Kota Tenggelam |
+| Siput Magnet | 125 | Mencabut besi Kepiting Karat dan Hantu Pelaut: nyawa berkurang 45% dari penuh dan serangannya melemah; terbuka setelah menang di Teluk Beku |
 
-Penjaga (selain Landak Laut dan Buntal Petasan) bisa dinaikkan sampai level 3 atau dibongkar.
+Penjaga (selain Landak Laut, Buntal Petasan, dan Lobster Obor) bisa dinaikkan sampai level 3 atau dibongkar.
 
 Peta: Teras Karang, Kapal Karam, Gua Kristal, Kota Tenggelam, Teluk Beku, dan Dermaga Kayu. Ganti lewat tombol Map sebelum memasang penjaga; setelah menang, game pindah ke peta berikutnya. Nyawa musuh naik di tiap peta (`Config.MAP_HP`), dan `Config.MAP_FOES` memberi musuh khas (Hantu Pelaut di Kapal Karam, tembus Batu Kantuk).
 

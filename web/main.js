@@ -75,7 +75,7 @@ function aturKamera(dt) {
   if (kam.putar) kam.yaw += 14 * dt;
   if (G.papan && v.follow && terdepan) kam.fokus.copy(terdepan).add(V([0, 3, 0]));
   let jarak;
-  if (!G.papan) jarak = Math.max(9 / tan, 7 / (tan * aspek)) * ({ Gurita: 1.5, Hantu: 1.25, Cumi: 1.25, KudaLaut: 1.25, Sungut: 1.2, Belut: 1.3, Kepiting: 1.1, Setrum: 1.2 }[galeri.k] || 1);
+  if (!G.papan) jarak = Math.max(9 / tan, 7 / (tan * aspek)) * ({ Gurita: 1.5, Hantu: 1.25, Cumi: 1.25, KudaLaut: 1.25, Sungut: 1.2, Penyu: 1.2, Obor: 1.3, Magnet: 1.25, Belut: 1.3, Kepiting: 1.1, Setrum: 1.2 }[galeri.k] || 1);
   else if (v.tegak) jarak = Math.max(31 / (tan * aspek), 58 / tan / 1.6) + 3;
   else if (v.distance) jarak = v.distance * Math.max(1, (v.wide || 0.9) / aspek);
   else jarak = Math.max(56 / tan / 1.75, 47 / (tan * aspek));
@@ -201,6 +201,20 @@ function kejadian(e) {
       const sasaran = titik(at(e.lane, e.to), -2.7, 3, 0); // bagian depan badan musuh, supaya hantamannya terlihat
       sasaran.x = Math.max(sasaran.x, m.x + 1);
       P.shoot(m, sasaran, es);
+      break;
+    }
+    case "lontar": {
+      if (u) P.play(u.a, "aksi");
+      const awal = u ? u.pos.clone().add(V(P.rigs.ringan.Penyu.muzzle)) : titik(p, 0, 6, 0);
+      P.nanti(0.08, () => P.lontar(awal, titik(at(e.lane, e.to), 0, 1.2, 0), 0.77));
+      break;
+    }
+    case "bakar": P.bakar(e.lane, e.x); break;
+    case "cabut": {
+      if (u) P.play(u.a, "aksi");
+      const q = at(e.dari, e.to);
+      P.cabut(titik(q, 0, 3.4, 0), u ? u.pos.clone().add(V(P.rigs.ringan.Magnet.muzzle)) : titik(p, 0, 5, 0));
+      P.sparks("moncong", titik(q, 0, 3.4, 0));
       break;
     }
     case "tusuk":
@@ -545,7 +559,7 @@ function selesai(menang) {
 
 /* ---------- galeri karakter ---------- */
 const GERAK = { diam: "Diam", aksi: "Aksi", muncul: "Muncul", serang: "Menyerang", mati: "Roboh", bangun: "Bangun", siap: "Siap", kunyah: "Mengunyah", lelah: "Retak", habis: "Terpakai" };
-const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup", Setrum: "Sambar", Cumi: "Hembus", KudaLaut: "Tembak", Kerang: "Telan", Sungut: "Melambai", Duri: "Tusuk" };
+const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup", Setrum: "Sambar", Cumi: "Hembus", KudaLaut: "Tembak", Kerang: "Telan", Sungut: "Melambai", Duri: "Tusuk", Penyu: "Lontar", Obor: "Mengamuk", Magnet: "Tarik" };
 const galeri = { rusak: 0, tuju: 0, k: "Tungku", a: null, hilang: null, tunggu: 0 };
 function namaKarakter(k) { return [...daftar.penjaga, ...daftar.musuh].find((x) => x.kind == k)?.name || "Terompet Kabut"; }
 function pilihKarakter(k) {
@@ -553,7 +567,7 @@ function pilihKarakter(k) {
   galeri.k = k; galeri.a = P.newA(k); galeri.hilang = null; galeri.tunggu = 0;
   P.clearFx();
   kam.nama = "galeri"; kam.putar = !reda; kam.zoom = 1; kam.pitch = 16; kam.yaw = k == "Meriam" || k == "Terompet" ? 32 : musuhKah(k) ? -46 : 12;
-  kam.fokus.set(0, k == "Gurita" ? 6.5 : ["Hantu", "Setrum", "Cumi", "KudaLaut", "Sungut"].includes(k) ? 5 : 4, 0);
+  kam.fokus.set(0, k == "Gurita" ? 6.5 : ["Hantu", "Setrum", "Cumi", "KudaLaut", "Sungut", "Obor", "Magnet"].includes(k) ? 5 : 4, 0);
   gambarGaleri();
 }
 const musuhKah = (k) => daftar.musuh.some((m) => m.kind == k);
@@ -577,8 +591,11 @@ function gerakkan(g) {
     P.play(a, k == "Jangkar" && g == "aksi" && a.base == "lelah" ? "kenaLelah" : g);
   }
   if (g == "aksi") {
-    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema", Setrum: "sambar", Cumi: "beku", KudaLaut: "tembak", Kerang: "lahap", Duri: "tusuk" }[k]);
+    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema", Setrum: "sambar", Cumi: "beku", KudaLaut: "tembak", Kerang: "lahap", Duri: "tusuk", Penyu: "lontar", Magnet: "cabut" }[k]);
     if (k == "Meriam") { const s = V(m).add(V([0, 1, 0])); P.shoot(s, titik(s, 15, -3, 0)); P.sparks("moncong", s); }
+    else if (k == "Penyu") P.nanti(0.08, () => { const s = V(m).add(V([0, 1, 0])); P.lontar(s, titik(s, 10, -7.5, 0), 0.77); });
+    else if (k == "Magnet") { const s = V(m).add(V([0, 1, 0])); P.cabut(titik(s, 9, -5, 0), s); }
+    else if (k == "Obor") { P.nanti(0.8, () => { S.bunyi("bakar"); for (let i = 0; i < 4; i++) P.nanti(i * 0.06, () => P.semburApi(V([4 + i * 3.5, 1, 0]))); }); galeri.hilang = 0.88; }
     else if (k == "Cumi") { const s = V(m).add(V([0, 1, 0])); P.embusBeku(s); P.shoot(s, titik(s, 14, -3, 0), true); }
     else if (k == "KudaLaut") for (const i of [0, 1]) P.nanti(i * 0.22, () => { const s = V(m).add(V([0, 1 + i * 0.45, -2.6 * i])); P.sparks("moncong", s); P.shoot(s, titik(s, 14, -3, 0)); });
     else if (k == "Setrum") { const s = V(m).add(V([0, 1, 0])); P.sambar([s, titik(s, 7, -1, 2), titik(s, 10, -2, -4)]); }
@@ -653,7 +670,7 @@ $("kartu").addEventListener("pointerdown", (e) => {
 });
 $("kartu").addEventListener("pointermove", (e) => {
   if (!seret) return;
-  if (!seret.jalan && Math.hypot(e.clientX - seret.x, e.clientY - seret.y) > 14) { seret.jalan = true; if (kartu != seret.k) pilihKartu(seret.k); }
+  if (!seret.jalan && Math.hypot(e.clientX - seret.x, e.clientY - seret.y) > 14 && (e.pointerType == "mouse" || Math.abs(e.clientY - seret.y) > Math.abs(e.clientX - seret.x))) { seret.jalan = true; if (kartu != seret.k) pilihKartu(seret.k); }
   if (seret.jalan) { const q = e.clientY < T ? petakDi(e.clientX, e.clientY).lantai : null; q && !isiPetak(...q) ? P.sorotPetak(...q, ...jarak(seret.k)) : P.sorotPetak(0); }
 });
 const lepasKartu = (e) => {

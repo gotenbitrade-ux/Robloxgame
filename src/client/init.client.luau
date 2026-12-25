@@ -1159,6 +1159,48 @@ local function playEvent(e: any)
 			muzzle(start)
 			shoot(start, goal)
 		end
+	elseif e.t == "lontar" then
+		local turtle = unitAt[e.lane * 100 + e.x]
+		local start = pos + Vector3.new(0, 5, 0)
+		if turtle and turtle.anim then
+			Anim.play(turtle.anim, "aksi")
+			local m = Rigs.LIST.Penyu.muzzle
+			start = turtle.base.Position + Vector3.new(m[1], m[2], m[3])
+		end
+		local goal = Views.at(e.lane, e.to) + Vector3.new(0, 1.2, 0)
+		local rock = orb(start, 2, Color3.fromRGB(128, 122, 134))
+		rock.Material = Enum.Material.Slate
+		task.spawn(function()
+			local age, time = 0, Config.UNITS.Penyu.flight
+			while age < time do
+				age += RunService.Heartbeat:Wait()
+				local k = math.min(age / time, 1)
+				rock.CFrame = CFrame.new(start:Lerp(goal, k) + Vector3.new(0, 36 * k * (1 - k), 0)) * CFrame.Angles(age * 9, age * 6, 0)
+			end
+			rock:Destroy()
+			biteChips(goal, 2.2)
+		end)
+	elseif e.t == "bakar" then
+		for col = 0, 9 do
+			task.delay(col * 0.08, function()
+				explode("ranjau", Views.at(e.lane, col + 0.5) + Vector3.new(0, 1.5, 0))
+			end)
+		end
+	elseif e.t == "cabut" then
+		local snail = unitAt[e.lane * 100 + e.x]
+		local from = Views.at(e.dari, e.to) + Vector3.new(0, 3.4, 0)
+		local goal = pos + Vector3.new(0, 5, 0)
+		if snail and snail.anim then
+			Anim.play(snail.anim, "aksi")
+			local m = Rigs.LIST.Magnet.muzzle
+			goal = snail.base.Position + Vector3.new(m[1], m[2], m[3])
+		end
+		for _ = 1, 6 do
+			local p = orb(from + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2.6, 0.7, Color3.fromRGB(132, 82, 62))
+			p.Material = Enum.Material.CorrodedMetal
+			TweenService:Create(p, TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = goal }):Play()
+			Debris:AddItem(p, 0.45)
+		end
 	elseif e.t == "tusuk" then
 		local reef = unitAt[e.lane * 100 + e.x]
 		if reef and reef.anim then

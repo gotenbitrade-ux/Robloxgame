@@ -1,7 +1,7 @@
 // Semua suara dibuat langsung di perangkat (Web Audio), tanpa berkas rekaman yang harus diunduh.
 let ctx, induk, efek, latar, derau, ombak, nyala = true, layar = "muat", tegang = false;
 const akhir = {}; // kapan tiap suara terakhir berbunyi, supaya ramai-ramai tidak memekakkan
-const JEDA = { tembak: 0.07, mati: 0.06, gigit: 0.28, bara: 0.12, gema: 0.15, sambar: 0.08, beku: 0.1, tusuk: 0.12, hantu: 0.8, kena: 0.25, hancur: 0.1, ketuk: 0.04 };
+const JEDA = { tembak: 0.07, mati: 0.06, gigit: 0.28, bara: 0.12, gema: 0.15, sambar: 0.08, beku: 0.1, tusuk: 0.12, lontar: 0.12, hantu: 0.8, kena: 0.25, hancur: 0.1, ketuk: 0.04 };
 
 function siapkan() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -67,6 +67,9 @@ const SUARA = {
   sambar: (o, t) => { for (let i = 0; i < 5; i++) desis(o, t + i * acak(0.02, 0.05), "highpass", acak(1800, 4200), 1500, 0.06, 0.34, 0.002, 1.4); nada(o, t, "sawtooth", acak(900, 1200), 110, 0.16, 0.13); nada(o, t, "sine", 190, 60, 0.2, 0.3); },
   beku: (o, t) => { desis(o, t, "bandpass", 2600, 900, 0.22, 0.3, 0.01, 1.2); [1568, 2093].forEach((f, i) => nada(o, t + 0.05 + i * 0.05, "sine", f, f, 0.2, 0.06)); },
   lahap: (o, t) => { nada(o, t, "sine", 300, 70, 0.16, 0.6); desis(o, t + 0.1, "bandpass", 900, 300, 0.14, 0.6, 0.004, 1.5); nada(o, t + 0.1, "square", 110, 55, 0.1, 0.12); },
+  lontar: (o, t) => { nada(o, t, "sine", 150, 70, 0.14, 0.4); desis(o, t, "bandpass", 500, 1600, 0.3, 0.2, 0.05); nada(o, t + 0.85, "sine", 120, 40, 0.3, 0.6); desis(o, t + 0.85, "lowpass", 1600, 200, 0.3, 0.45); },
+  bakar: (o, t) => { desis(o, t, "lowpass", 700, 3200, 0.5, 0.6, 0.08); desis(o, t + 0.35, "lowpass", 2600, 180, 0.9, 0.55, 0.05); nada(o, t, "sine", 90, 34, 0.9, 0.5, 0.05); },
+  cabut: (o, t) => { nada(o, t, "sawtooth", 90, 340, 0.4, 0.13, 0.05); [0.42, 0.47, 0.53].forEach((d, i) => { nada(o, t + d, "square", 1900 - i * 330, 1500 - i * 300, 0.09, 0.08); desis(o, t + d, "highpass", 3000, 2500, 0.05, 0.16); }); },
   tusuk: (o, t) => { desis(o, t, "bandpass", 3200, 1200, 0.07, 0.3, 0.002, 2); nada(o, t, "triangle", 720, 380, 0.07, 0.12); },
   hantu: (o, t) => { nada(o, t, "sine", 330, 247, 1.1, 0.13, 0.25); nada(o, t + 0.05, "triangle", 338, 251, 1.1, 0.07, 0.3); desis(o, t, "bandpass", 700, 420, 1.1, 0.12, 0.35, 5); },
   bintang: (o, t) => { nada(o, t, "sine", 1175, 1175, 0.35, 0.2); nada(o, t + 0.06, "sine", 1760, 1760, 0.5, 0.16); },

@@ -89,6 +89,17 @@ do
 	check(foot.hp < foot.maxHp and foot.x < 3.6 and r.grid[104] ~= nil, "karang duri melukai tanpa menahan dan tidak dimakan")
 	local g3, stomp = duel("Gurita", 4.2); g3:place("a", "Duri", 1, 4); wait(g3, 1)
 	check(g3.grid[104] == nil and stomp.hp < stomp.maxHp, "bos menghancurkan karang duri")
+	local p1, rock = duel("Kepiting", 7)
+	p1:place("a", "Penyu", 1, 1); wait(p1, 1.9); local intact = rock.hp == rock.maxHp
+	wait(p1, 1.2); check(intact and rock.hp < rock.maxHp, "batu penyu jatuh setelah melayang")
+	local o, burn = duel("Ubur", 9); o:_spawn("Ubur", 1, 3); o:_spawn("Ubur", 2, 5)
+	o:place("a", "Obor", 1, 1); wait(o, 1.2)
+	local alive = 0; for _, e in o.enemies do alive += 1; check(e.lane == 2, "jalur lain tidak terbakar") end
+	check(alive == 1 and o.grid[101] == nil and burn.hp <= 0, "lobster membakar satu jalur lalu habis")
+	local mg, crab = duel("Kepiting", 4); mg:_spawn("Ubur", 1, 4)
+	mg:place("a", "Magnet", 2, 2); wait(mg, 4.6)
+	check(crab.bare and math.abs(crab.hp - crab.maxHp * 0.55) < 1, "siput mencabut besi")
+	for _, e in mg.enemies do if e.kind == "Ubur" then check(not e.bare and e.hp == e.maxHp, "tanpa besi tidak kena") end end
 	local w = Sim.new(Config); check(w:stars() == 0, "belum menang")
 	w.phase = "win"; check(w:stars() == 3, "tiga bintang"); w.horns[1] = false; w.horns[2] = false; check(w:stars() == 2, "dua"); w.coreHp = 90; check(w:stars() == 1, "satu")
 end

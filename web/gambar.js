@@ -887,6 +887,28 @@ export function sparks(n, p, wait = 0) {
   for (const g of l[(Math.random() * l.length) | 0])
     if (live.length < 900) live.push({ g, p: p.clone(), t: 0, c: g.C || (g.C = RGB(g.color)) });
 }
+// batu Penyu melambung tinggi dan jatuh tepat setelah `lama` detik
+let lontaran = [];
+const BATUAN = RGB([128, 122, 134]);
+export function lontar(a, b, lama) { lontaran.push({ a: a.clone(), b: b.clone(), t: 0, lama, r: Math.random() * 6 }); }
+// besi yang dicabut magnet: serpihan pelat terbang dari musuh ke ujung magnet
+export function cabut(a, b) { for (let i = 0; i < 7; i++) lontaran.push({ a: a.clone().add(V([ac(-1.4, 1.4), ac(-0.8, 1.2), ac(-1.4, 1.4)])), b: b.clone().add(V([ac(-0.4, 0.4), ac(-0.3, 0.3), ac(-0.4, 0.4)])), t: -i * 0.035, lama: 0.42, r: Math.random() * 6, besi: 1 }); }
+const PELAT = [[132, 82, 62], [96, 74, 68], [178, 48, 44]].map(RGB);
+function langkahLontar(dt) {
+  lontaran = lontaran.filter((s, i) => {
+    s.t += dt;
+    if (s.t < 0) return true;
+    const k = Math.min(s.t / s.lama, 1), p = s.a.clone().lerp(s.b, s.besi ? k * k : k);
+    if (!s.besi) p.y += 4 * k * (1 - k) * 9;
+    const q = s.besi ? pool("kotak", "logam") : pool("kerikil", "batu"), z = s.besi ? 0.7 * (1 - k * 0.4) : 2.1;
+    if (q.count < q.instanceMatrix.count) { q.setMatrixAt(q.count, tmp.makeRotationFromEuler(sudut.set(s.r + s.t * 9, s.t * 6, 0)).scale(new T.Vector3(z, s.besi ? z * 0.25 : z, z)).setPosition(p)); q.setColorAt(q.count++, s.besi ? PELAT[i % 3] : BATUAN); }
+    if (k < 1) return true;
+    if (!s.besi) { boom.debuBatu(p, 2.2, 1); pecahan(p, 9, 0.6, 0.8, 9); }
+    return false;
+  });
+}
+// api menjalar di sepanjang jalur
+export function bakar(jalur, dariX) { for (let i = 0; i <= 18; i++) late.push({ t: i * 0.04, f: () => boom.semburApi(at(jalur, 1).add(V([i * 4.2, 1, 0]))) }); }
 export function shoot(a, b, es = false) {
   const far = a.distanceTo(b);
   shots.push({ a: a.clone(), b: b.clone(), far, t: 0, d: Math.min(0.55, Math.max(0.08, far / (es ? 60 : 95))), tr: 0, es });
@@ -996,11 +1018,13 @@ function bolaEs(p) {
   q.setMatrixAt(q.count, tmp.makeScale(1.05, 1.05, 1.05).setPosition(p));
   q.setColorAt(q.count++, ES);
 }
+export const semburApi = (p) => boom.semburApi(p);
 export const embusBeku = (p) => boom.beku(p, 5, 0.9);
 export function stepFx(dt) {
   boom.langkah(dt);
   langkahKerikil(dt);
   langkahPetir(dt);
+  langkahLontar(dt);
   api.langkah(dt, glow);
   sweeps = sweeps.filter((w) => {
     w.x += 72 * dt;
@@ -1081,6 +1105,7 @@ export const clearFx = () => {
   boom.bersih();
   kerikil = [];
   petir = [];
+  lontaran = [];
   api.bersih();
 };
 
@@ -1288,8 +1313,8 @@ export function potret(kinds, warna) {
     if (k == "Landak") a.base = a.clip = "siap";
     draw(k, mat(0, 0, 0), sample(k, a.clip, 0));
     kirimPool();
-    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : { Setrum: 3.9, Cumi: 4.2, KudaLaut: 4.4, Kerang: 2.9, Sungut: 4.1, Duri: 1.2 }[k] || 3,
-      d = k == "Landak" ? 14 : { Setrum: 20, Cumi: 20, KudaLaut: 21, Kerang: 18, Sungut: 21, Duri: 15 }[k] || 17;
+    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : { Setrum: 3.9, Cumi: 4.2, KudaLaut: 4.4, Kerang: 2.9, Sungut: 4.1, Duri: 1.2, Penyu: 3.8, Obor: 4.4, Magnet: 4 }[k] || 3,
+      d = k == "Landak" ? 14 : { Setrum: 20, Cumi: 20, KudaLaut: 21, Kerang: 18, Sungut: 21, Duri: 15, Penyu: 21, Obor: 22, Magnet: 21 }[k] || 17;
     c.position.set(d * 0.62, t + d * 0.3, d * 0.74);
     c.lookAt(0, t, 0);
     sun.shadow.needsUpdate = true;

@@ -659,7 +659,93 @@ local function reefStab(t: number): Pose
 	return reef(t * TAU / 2.6, -0.12 + smooth(t, 0, 0.05) * (1 - smooth(t, 0.15, 0.45)) * 0.75)
 end
 
+---------------------------------------------------------------- penyu ketapel
+local function turtle(w: number): Pose
+	return {
+		badan = { 0, sin(w) * 0.05, 0, 0, 0, 0 },
+		kepala = { 0, sin(w - 0.5) * 0.05, 0, 0, sin(w * 0.5) * 0.12, sin(w) * 0.04 },
+		lengan = { 0, 0, 0, 0, 0, 0 },
+		batu = { 0, 0, 0, 0, 0, 0, 1 },
+	}
+end
+local function turtleIdle(t: number): Pose
+	return turtle(t * TAU / 3)
+end
+-- lengan melecut ke depan, lalu ditarik kembali dengan batu baru
+local function turtleThrow(t: number): Pose
+	local fling, back = smooth(t, 0, 0.12), smooth(t, 0.45, 1.2)
+	local pose = turtle(0)
+	pose.lengan[6] = -1.75 * fling * (1 - back)
+	pose.batu[7] = if t < 0.1 then 1 else math.max(0.01, smooth(t, 0.95, 1.2))
+	pose.badan[6] = -pulse(t, 0.02, 0.14, 0.45) * 0.07
+	pose.kepala[6] = pulse(t, 0.02, 0.14, 0.5) * 0.18
+	return pose
+end
+
+---------------------------------------------------------------- lobster obor
+local function torch(w: number, rage: number): Pose
+	local shake = sin(w * 23) * rage
+	local pose: Pose = {
+		badan = { shake * 0.06, 0, shake * 0.05, 0, 0, -rage * 0.12, 1 + rage * 0.1 },
+		kepala = { 0, sin(w) * 0.05, 0, 0, shake * 0.05, rage * 0.12, 1 + rage * 0.16 },
+		sungut = { 0, 0, 0, sin(w) * 0.05, 0, sin(w - 0.7) * 0.09 + rage * 0.3 },
+		ekor = { 0, 0, 0, 0, sin(w) * 0.2, 0.05 + rage * 0.3 },
+	}
+	for i = 1, 2 do
+		local s = if i == 1 then -1 else 1
+		pose["lengan" .. i] = { 0, 0, 0, sin(w + i * 2) * 0.06, 0, sin(w + i) * 0.06 - rage * 0.35 }
+		pose["api" .. i] = { 0, 0, 0, 0, 0, sin(w * 3 + s) * 0.1, 1 + sin(w * 5 + s) * 0.16 + rage * 0.6 }
+	end
+	return pose
+end
+local function torchIdle(t: number): Pose
+	return torch(t * TAU / 1.8, 0)
+end
+-- marah makin menjadi sampai menyembur
+local function torchRage(t: number): Pose
+	return torch(t * TAU / 1.8, smooth(t, 0.1, 0.8))
+end
+local function torchPlace(t: number): Pose
+	local pose = torchRage(t)
+	pose.akar = { 0, if t < 0.2 then 6 * (1 - (t / 0.2) ^ 2) else 0, 0, 0, 0, 0 }
+	return pose
+end
+
+---------------------------------------------------------------- siput magnet
+local function snail(w: number, pull: number): Pose
+	local shake = sin(w * 19) * pull
+	return {
+		badan = { 0, 0, 0, 0, 0, 0 },
+		cangkang = { -pull * 0.2, sin(w) * 0.05, 0, 0, 0, sin(w) * 0.03 + pull * 0.08 },
+		kepala = { 0, 0, 0, 0, sin(w * 0.5) * 0.12, sin(w) * 0.05 + pull * 0.1 },
+		tanduk = { 0, 0, 0, sin(w) * 0.08, 0, sin(w - 0.8) * 0.1 + pull * 0.2 },
+		magnet = { shake * 0.05, 0, shake * 0.06, 0, 0, sin(w - 0.4) * 0.05 - pull * 0.55 },
+	}
+end
+local function snailIdle(t: number): Pose
+	return snail(t * TAU / 2.8, 0)
+end
+local function snailPull(t: number): Pose
+	return snail(t * TAU / 2.8, pulse(t, 0, 0.12, 0.8))
+end
+
 Anim.CLIPS = {
+	Penyu = {
+		diam = { length = 6, loop = true, pose = turtleIdle },
+		aksi = { length = 1.25, loop = false, pose = turtleThrow },
+		muncul = { length = 0.5, loop = false, pose = landing(turtleIdle) },
+	},
+	Obor = {
+		diam = { length = 1.8, loop = true, pose = torchIdle },
+		aksi = { length = 0.9, loop = false, pose = torchRage },
+		-- sekali pakai: begitu dipasang langsung mengamuk
+		muncul = { length = 1.2, loop = false, pose = torchPlace },
+	},
+	Magnet = {
+		diam = { length = 5.6, loop = true, pose = snailIdle },
+		aksi = { length = 0.85, loop = false, pose = snailPull },
+		muncul = { length = 0.5, loop = false, pose = landing(snailIdle) },
+	},
 	Sungut = {
 		diam = { length = 5, loop = true, pose = anglerIdle },
 		aksi = { length = 0.6, loop = false, pose = anglerWave },
