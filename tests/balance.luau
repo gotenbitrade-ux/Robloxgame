@@ -100,6 +100,21 @@ do
 	mg:place("a", "Magnet", 2, 2); wait(mg, 4.6)
 	check(crab.bare and math.abs(crab.hp - crab.maxHp * 0.55) < 1, "siput mencabut besi")
 	for _, e in mg.enemies do if e.kind == "Ubur" then check(not e.bare and e.hp == e.maxHp, "tanpa besi tidak kena") end end
+	local five = duel("Ubur", 4); for l = 2, 5 do five:_spawn("Ubur", l, 4) end
+	five:_spawn("Ubur", 3, 9)
+	five:place("a", "Teritip", 3, 2); wait(five, 1.2)
+	local hurt = 0; for _, e in five.enemies do if e.hp < e.maxHp then hurt += 1; check(e.x < 5, "teritip hanya 3 petak") end end
+	check(hurt == 5, "teritip mengenai lima jalur")
+	local ku = duel("Kepiting", 4.4)
+	check(ku:place("a", "Tungku", 1, 4) and ku:place("a", "Mutiara", 1, 4), "kubah di atas penjaga")
+	check(not ku:place("a", "Mutiara", 1, 4), "kubah utuh tidak bisa ditumpuk")
+	local lamp, shell = ku.grid[104], ku.shells[104]
+	wait(ku, 5); check(lamp.hp == lamp.maxHp and shell.hp < shell.maxHp, "kubah digigit lebih dulu")
+	check(ku:place("a", "Mutiara", 1, 4) and shell.hp == shell.maxHp, "kubah diperbaiki")
+	wait(ku, 23); check(ku.shells[104] == nil and ku.grid[104] == lamp and lamp.hp < lamp.maxHp, "kubah pecah, penjaga di dalam lalu digigit")
+	local kk = duel("Ubur", 9); kk:place("a", "Mutiara", 1, 2); check(kk:place("a", "Tungku", 1, 2), "penjaga masuk ke kubah kosong")
+	check(kk:sell("a", 1, 2) and kk.grid[102] == nil and kk.shells[102] ~= nil, "penjaga dibongkar lebih dulu"); check(kk:sell("a", 1, 2) and kk.shells[102] == nil, "lalu kubahnya")
+	check(kk:place("a", "Duri", 1, 5) and not kk:place("a", "Mutiara", 1, 5), "duri tanpa kubah")
 	local w = Sim.new(Config); check(w:stars() == 0, "belum menang")
 	w.phase = "win"; check(w:stars() == 3, "tiga bintang"); w.horns[1] = false; w.horns[2] = false; check(w:stars() == 2, "dua"); w.coreHp = 90; check(w:stars() == 1, "satu")
 end

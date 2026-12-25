@@ -1313,8 +1313,8 @@ export function potret(kinds, warna) {
     if (k == "Landak") a.base = a.clip = "siap";
     draw(k, mat(0, 0, 0), sample(k, a.clip, 0));
     kirimPool();
-    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : { Setrum: 3.9, Cumi: 4.2, KudaLaut: 4.4, Kerang: 2.9, Sungut: 4.1, Duri: 1.2, Penyu: 3.8, Obor: 4.4, Magnet: 4 }[k] || 3,
-      d = k == "Landak" ? 14 : { Setrum: 20, Cumi: 20, KudaLaut: 21, Kerang: 18, Sungut: 21, Duri: 15, Penyu: 21, Obor: 22, Magnet: 21 }[k] || 17;
+    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : { Setrum: 3.9, Cumi: 4.2, KudaLaut: 4.4, Kerang: 2.9, Sungut: 4.1, Duri: 1.2, Penyu: 3.8, Obor: 4.4, Magnet: 4, Teritip: 3.8, Mutiara: 2.2 }[k] || 3,
+      d = k == "Landak" ? 14 : { Setrum: 20, Cumi: 20, KudaLaut: 21, Kerang: 18, Sungut: 21, Duri: 15, Penyu: 21, Obor: 22, Magnet: 21, Teritip: 20, Mutiara: 21 }[k] || 17;
     c.position.set(d * 0.62, t + d * 0.3, d * 0.74);
     c.lookAt(0, t, 0);
     sun.shadow.needsUpdate = true;

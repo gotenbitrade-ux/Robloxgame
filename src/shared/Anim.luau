@@ -729,7 +729,59 @@ local function snailPull(t: number): Pose
 	return snail(t * TAU / 2.8, pulse(t, 0, 0.12, 0.8))
 end
 
+---------------------------------------------------------------- teritip lima moncong
+-- arah tiap moncong, sama dengan MONCONG di Rigs.luau
+local BARRELS = { { 0.3, 0.954, 0 }, { 0.45, 0.72, -0.528 }, { 0.45, 0.72, 0.528 }, { 0.8, 0.56, -0.215 }, { 0.8, 0.51, 0.316 } }
+local function buoy(w: number, kick: number): Pose
+	local puff = 1 + sin(w * 2) * 0.012 - kick * 0.06
+	local pose: Pose = { badan = { 0, 0, 0, sin(w) * 0.05, 0, sin(w - 1) * 0.04 + kick * 0.05, puff } }
+	for i, d in BARRELS do
+		local back = -kick * 0.45 + sin(w * 2 - i) * 0.03
+		pose["moncong" .. i] = { d[1] * back, d[2] * back, d[3] * back, 0, 0, 0, 1 + kick * 0.14 }
+	end
+	return pose
+end
+local function buoyIdle(t: number): Pose
+	return buoy(t * TAU / 3, 0)
+end
+local function buoyFire(t: number): Pose
+	return buoy(0, pulse(t, 0, 0.05, 0.4))
+end
+
+---------------------------------------------------------------- kubah mutiara
+local function dome(w: number, open: number): Pose
+	local pose: Pose = { alas = { 0, 0, 0, 0, 0, 0 } }
+	for i = 1, 5 do
+		local a = (i - 1) * TAU / 5
+		local lean = open + sin(w - i * 1.2) * 0.025
+		pose["bilah" .. i] = { 0, 0, 0, sin(a) * lean, 0, -math.cos(a) * lean }
+	end
+	return pose
+end
+local function domeIdle(t: number): Pose
+	return dome(t * TAU / 4, 0)
+end
+local function domeShut(t: number): Pose
+	return dome(0, -pulse(t, 0, 0.12, 0.6) * 0.3)
+end
+-- bilah merekah dari bawah lantai lalu menutup
+local function domeRise(t: number): Pose
+	local pose = dome(0, 0.7 * (1 - smooth(t, 0.1, 0.5)))
+	pose.alas = { 0, -3.5 * (1 - smooth(t, 0, 0.3)), 0, 0, 0, 0 }
+	return pose
+end
+
 Anim.CLIPS = {
+	Teritip = {
+		diam = { length = 3, loop = true, pose = buoyIdle },
+		aksi = { length = 0.5, loop = false, pose = buoyFire },
+		muncul = { length = 0.5, loop = false, pose = landing(buoyIdle) },
+	},
+	Mutiara = {
+		diam = { length = 4, loop = true, pose = domeIdle },
+		aksi = { length = 0.7, loop = false, pose = domeShut },
+		muncul = { length = 0.6, loop = false, pose = domeRise },
+	},
 	Penyu = {
 		diam = { length = 6, loop = true, pose = turtleIdle },
 		aksi = { length = 1.25, loop = false, pose = turtleThrow },

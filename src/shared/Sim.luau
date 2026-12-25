@@ -22,6 +22,7 @@ function Sim.new(config: any, seed: number?)
 	self.players = {} :: { [any]: number }
 	self.units = {} :: { [number]: Unit }
 	self.grid = {} :: { [number]: Unit }
+	self.shells = {} :: { [number]: Unit } -- Kubah Mutiara; berbagi petak dengan penjaga di self.grid
 	self.enemies = {} :: { [number]: Enemy }
 	self.queue = {} :: { string }
 	self.events = {} :: { any }
@@ -140,20 +141,40 @@ function Sim.place(self: SimT, pid: any, kind: any, lane: any, col: any): (boole
 	if self:isOver() or not money or not def or not self:_validCell(lane, col) then
 		return false, "Tidak bisa di sini"
 	end
-	if self.grid[key(lane, col)] then
+	local cell = key(lane, col)
+	local inside, shell = self.grid[cell], self.shells[cell]
+	if def.shell then
+		if shell and shell.hp >= shell.maxHp then
+			return false, "Sudah ada kubah di sini"
+		end
+		if inside and self.config.UNITS[inside.kind].ground then
+			return false, "Karang Duri tidak bisa diberi kubah"
+		end
+	elseif inside then
 		return false, "Petak sudah terisi"
+	elseif shell and def.ground then
+		return false, "Karang Duri tidak bisa diberi kubah"
 	end
 	if money < def.cost then
 		return false, "Bara belum cukup"
 	end
 	self.players[pid] = money - def.cost
+	if def.shell and shell then -- kubah yang rusak menjadi utuh lagi
+		shell.hp = shell.maxHp
+		self.unitVersion += 1
+		return true, "Kubah utuh lagi"
+	end
 	local unit: Unit = {
 		id = self:_id(), kind = kind, lane = lane, col = col, owner = pid,
 		hp = def.hp, maxHp = def.hp, level = 1,
 		timer = def.fuse or (def.every and def.every * 0.6) or 0, spent = def.cost, armed = false, shot = 0,
 	}
 	self.units[unit.id] = unit
-	self.grid[key(lane, col)] = unit
+	if def.shell then
+		self.shells[cell] = unit
+	else
+		self.grid[cell] = unit
+	end
 	self.unitVersion += 1
 	return true, "Terpasang"
 end
@@ -163,7 +184,7 @@ function Sim.upgrade(self: SimT, pid: any, lane: any, col: any): (boolean, strin
 	if self:isOver() or not money or not self:_validCell(lane, col) then
 		return false, "Tidak bisa"
 	end
-	local unit = self.grid[key(lane, col)]
+	local unit = self:at(lane, col)
 	if not unit then
 		return false, "Pilih penjaga dulu"
 	end
@@ -186,9 +207,18 @@ function Sim.upgrade(self: SimT, pid: any, lane: any, col: any): (boolean, strin
 	return true, "Naik ke level " .. unit.level
 end
 
+-- yang dinaikkan atau dibongkar lebih dulu adalah penjaga di dalam kubah
+function Sim.at(self: SimT, lane: number, col: number): Unit?
+	return self.grid[key(lane, col)] or self.shells[key(lane, col)]
+end
+
 function Sim._removeUnit(self: SimT, unit: Unit)
 	self.units[unit.id] = nil
-	self.grid[key(unit.lane, unit.col)] = nil
+	if self.config.UNITS[unit.kind].shell then
+		self.shells[key(unit.lane, unit.col)] = nil
+	else
+		self.grid[key(unit.lane, unit.col)] = nil
+	end
 	self.unitVersion += 1
 end
 
@@ -197,7 +227,7 @@ function Sim.sell(self: SimT, pid: any, lane: any, col: any): (boolean, string)
 	if self:isOver() or not money or not self:_validCell(lane, col) then
 		return false, "Tidak bisa"
 	end
-	local unit = self.grid[key(lane, col)]
+	local unit = self:at(lane, col)
 	if not unit then
 		return false, "Pilih penjaga dulu"
 	end
@@ -339,6 +369,29 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 			self:_hurt(target, def.damage * power)
 		else
 			unit.timer, unit.shot = 0, 0
+		end
+	elseif unit.kind == "Teritip" then
+		local nearest: { [number]: Enemy } = {}
+		for _, enemy in self.enemies do
+			if math.abs(enemy.lane - unit.lane) <= def.spread and enemy.x >= unit.col - 0.3 and enemy.x <= unit.col + def.range + 0.5 then
+				local best = nearest[enemy.lane]
+				if not best or enemy.x < best.x then
+					nearest[enemy.lane] = enemy
+				end
+			end
+		end
+		if next(nearest) == nil then
+			unit.timer = 0
+			return
+		end
+		unit.timer = def.every
+		local path = {}
+		for lane, enemy in nearest do
+			table.insert(path, { lane, enemy.x })
+		end
+		self:_emit({ t = "semprot", lane = unit.lane, x = unit.col, path = path })
+		for _, enemy in nearest do
+			self:_hurt(enemy, def.damage * power)
 		end
 	elseif unit.kind == "Kerang" then
 		if unit.armed then -- selesai mengunyah
@@ -531,7 +584,7 @@ function Sim._stepEnemy(self: SimT, enemy: Enemy, dt: number)
 	local phases = if def.phases and self:_lit(enemy) == 0 then def.phases else nil
 	local blocker: Unit? = nil
 	for col = self.config.COLS, 1, -1 do
-		local unit = self.grid[key(enemy.lane, col)]
+		local unit = self.shells[key(enemy.lane, col)] or self.grid[key(enemy.lane, col)]
 		if unit and unit.kind ~= phases and not self.config.UNITS[unit.kind].ground and enemy.x >= col - 0.3 and enemy.x <= col + 0.6 then
 			blocker = unit
 			break

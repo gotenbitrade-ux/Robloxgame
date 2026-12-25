@@ -562,12 +562,14 @@ local function syncUnits(list: { any }, popped: { [number]: boolean })
 			local puppet = Views.puppet(model)
 			view = {
 				kind = kind,
-				model = model, level = level, bar = healthBar(model, 7, Color3.fromRGB(122, 206, 140)),
+				model = model, level = level, bar = healthBar(model, if kind == "Mutiara" then 8.6 else 7, if kind == "Mutiara" then Color3.fromRGB(240, 168, 220) else Color3.fromRGB(122, 206, 140)),
 				base = base, cell = lane * 100 + col, hp = hp, puppet = puppet,
 				anim = puppet and Anim.new(kind, if upgraded then "aksi" else "muncul"),
 			}
 			unitViews[id] = view
-			unitAt[view.cell] = view
+			if kind ~= "Mutiara" then -- kubah berbagi petak dengan penjaga di dalamnya
+				unitAt[view.cell] = view
+			end
 		end
 		local hurt = hp < view.hp
 		local broke = hp <= 50 and view.hp > 50
@@ -583,7 +585,7 @@ local function syncUnits(list: { any }, popped: { [number]: boolean })
 	table.clear(fallen)
 	for id, view in unitViews do
 		if not seen[id] then
-			fallen[view.cell] = view.anim ~= nil and view.anim.kind == "Jangkar"
+			fallen[view.cell] = fallen[view.cell] or view.kind == "Jangkar"
 			unitViews[id] = nil
 			if view.anim and popped[id] then
 				view.bar.gui.Enabled = false
@@ -1158,6 +1160,21 @@ local function playEvent(e: any)
 		else
 			muzzle(start)
 			shoot(start, goal)
+		end
+	elseif e.t == "semprot" then
+		local buoy = unitAt[e.lane * 100 + e.x]
+		local centre = pos + Vector3.new(2, 3, 0)
+		if buoy and buoy.anim then
+			Anim.play(buoy.anim, "aksi")
+			local m = Rigs.LIST.Teritip.muzzle
+			centre = buoy.base.Position + Vector3.new(m[1], m[2], m[3])
+		end
+		for _, hit in e.path do
+			local start = centre + Vector3.new(0, 0, (hit[1] - e.lane) * 1.1)
+			if hit[1] == e.lane then
+				muzzle(start)
+			end
+			shoot(start, Views.at(hit[1], hit[2]) + Vector3.new(-2.7, 3, 0))
 		end
 	elseif e.t == "lontar" then
 		local turtle = unitAt[e.lane * 100 + e.x]

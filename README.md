@@ -19,6 +19,8 @@ Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pema
 | Penyu Ketapel | 175 | Melontar batu sampai 6 petak dan mengenai semua musuh di dekat jatuhnya; terbuka setelah menang di Kota Tenggelam |
 | Lobster Obor | 125 | Membakar satu jalur penuh, sekali pakai; terbuka setelah menang di Kota Tenggelam |
 | Siput Magnet | 125 | Mencabut besi Kepiting Karat dan Hantu Pelaut: nyawa berkurang 45% dari penuh dan serangannya melemah; terbuka setelah menang di Teluk Beku |
+| Teritip Lima Moncong | 250 | Menembak lima jalur sekaligus sejauh 3 petak; terbuka setelah menang di Teluk Beku |
+| Kubah Mutiara | 100 | Pelindung yang dipasang di petak penjaga lain. Musuh harus memecahkannya dulu; pasang lagi untuk memperbaiki yang rusak. Terbuka setelah menang di Teluk Beku |
 
 Penjaga (selain Landak Laut, Buntal Petasan, dan Lobster Obor) bisa dinaikkan sampai level 3 atau dibongkar.
 

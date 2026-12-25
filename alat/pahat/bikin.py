@@ -195,7 +195,7 @@ def kulit_gurita(v, n, ao):
     k = np.clip(-n[:, 1] * 1.2 - .1, 0, 1)[:, None]; col = col * (1 - .75 * k) + np.array([168, 88, 122]) / 255 * .75 * k
     return np.clip(col * (.30 + .70 * ao)[:, None], 0, 1)
 
-BARU = ('Hantu', 'Setrum', 'Kepiting', 'Belut', 'Gurita', 'Kerang', 'KudaLaut', 'Cumi', 'Sungut', 'Duri', 'Penyu', 'Obor', 'Magnet') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
+BARU = ('Hantu', 'Setrum', 'Kepiting', 'Belut', 'Gurita', 'Kerang', 'KudaLaut', 'Cumi', 'Sungut', 'Duri', 'Penyu', 'Obor', 'Magnet', 'Teritip', 'Mutiara') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
 def rig(kind, r, colors):
     piv = {j['name']: np.array(j['pivot']) for j in r['joints']}; scene = []; groups = {}
     for i, q in enumerate(r['parts']):
@@ -205,6 +205,10 @@ def rig(kind, r, colors):
         elif c in ('sirip', 'mataKuning'): p.update(y=JELI, k=.12)
         elif c == 'besiTua': p.update(y=SPIRAL, k=0)
         elif c in ('tempurung', 'tempurungTepi'): p.update(y=BATU, k=.06, o=.2)
+        elif c == 'pelampung': p.update(y=HALUS, k=.1)
+        elif c == 'teritipUngu': p.update(y=HALUS, k=.1)
+        elif c == 'mulutUngu': p.update(y=HALUS, k=.02)
+        elif c == 'kerangMutiara': p.update(y=HALUS, k=.1)
         elif c == 'kayuMerah': p.update(y=KAYU, k=.04, o=.08)
         elif c == 'janggut': p.update(y=KAYU, k=.14)
         elif c in ('lobster', 'lobsterMuda'): p.update(k=.08)
@@ -278,6 +282,17 @@ def rig(kind, r, colors):
         if c == 'duriGading': col = np.clip(ramp(v[:, 1] + .5 * np.hypot(v[:, 0], v[:, 2]) * .3, [(1.0, (206, 48, 80)), (1.7, (236, 150, 124)), (2.2, (252, 230, 196))]) * (.4 + .6 * ao)[:, None], 0, 1)
         if c == 'karangDuri': col = np.clip(np.array([[206, 46, 92]]) / 255 * (1 + .28 * noise(v, 1.6, 4))[:, None] * (.30 + .70 * ao)[:, None] + np.array([[.10, .05, 0]]) * np.clip(np.hypot(v[:, 0], v[:, 2]) - 2.4, 0, 1)[:, None], 0, 1)
         if c == 'besiTua': col = np.clip(ramp(noise(v, 1.8, 3), [(-.7, (66, 60, 66)), (.2, (98, 90, 94)), (.8, (150, 96, 62))]) * (.24 + .76 * ao)[:, None], 0, 1)
+        if c == 'pelampung': # belang merah dan krem, cat mengelupas, dasar berkarat
+            y = v[:, 1]; krem = (np.clip((y - 1.95) * 12, 0, 1) * np.clip((2.85 - y) * 12, 0, 1))[:, None]
+            d = np.array([[206, 46, 44]]) * (1 - krem) + np.array([[240, 216, 178]]) * krem
+            m = noise(v, 2.1, 11) + .5 * noise(v, 5.2, 4); k = np.clip((m - .72) * 7, 0, 1)[:, None] * .75; b_ = np.clip((1.05 - y) * 5, 0, 1)[:, None]
+            d = d * (1 - k) + np.array([[176, 104, 60]]) * k; d = d * (1 - b_) + ramp(noise(v, 2, 3), [(-.7, (84, 54, 44)), (.7, (150, 92, 58))]) * 255 * b_
+            col = np.clip(d / 255 * (.36 + .64 * ao)[:, None], 0, 1)
+        if c == 'teritipUngu': # krem di pangkal, lila ke arah bibir, bergaris tegak
+            col = np.clip(ramp(v[:, 1] - piv[joint][1] + .18 * noise(v, 5, 2), [(-.9, (226, 204, 170)), (0, (226, 206, 186)), (.55, (178, 140, 214)), (1.05, (206, 172, 224)), (1.5, (246, 226, 196))]) * (.34 + .66 * ao)[:, None], 0, 1)
+        if c == 'kerangMutiara': # kilau pelangi: krem, merah muda, lila, lalu toska
+            r_ = np.linalg.norm(v - piv[joint], axis=1); d = ramp(r_ + .28 * noise(v, 1.7, 3), [(.3, (250, 216, 186)), (1.1, (248, 200, 196)), (1.6, (238, 160, 214)), (2.05, (150, 224, 230)), (2.4, (206, 164, 240)), (2.9, (250, 206, 200)), (3.2, (252, 224, 196))])
+            col = np.clip(d * (.30 + .70 * ao)[:, None], 0, 1)
         if c == 'penyu': # sisik hijau zaitun dengan sela krem
             k = np.clip((sel(v, 1.75) - .10) * 9, 0, 1)[:, None] * np.clip((nn[:, 1] + .75) * 1.6, .25, 1)[:, None]
             col = np.clip((np.array([[222, 194, 122]]) * (1 - k) + np.array([[92, 116, 62]]) * k) / 255 * (.36 + .64 * ao)[:, None], 0, 1)

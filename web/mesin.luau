@@ -74,7 +74,7 @@ end
 
 -- untuk tombol pada penjaga yang sedang dipilih
 function Mesin.info(lane: number, col: number): string
-	local u = sim.grid[lane * 100 + col]
+	local u = sim:at(lane, col)
 	if not u then
 		return "null"
 	end

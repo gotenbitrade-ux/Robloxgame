@@ -113,7 +113,13 @@ addEventListener("resize", () => {
 
 /* ---------- menyamakan panggung dengan aturan ---------- */
 const kunci = (jalur, petak) => jalur * 100 + petak;
-const isiPetak = (jalur, petak) => [...penjaga.values()].find((u) => u.petak == kunci(jalur, petak));
+const isiPetak = (jalur, petak) => [...penjaga.values()].find((u) => u.k != "Mutiara" && u.petak == kunci(jalur, petak));
+const kubahDi = (jalur, petak) => [...penjaga.values()].find((u) => u.k == "Mutiara" && u.petak == kunci(jalur, petak));
+// Kubah Mutiara menempati petak yang sama dengan penjaga lain; aturan sebenarnya ada di Sim.place
+function bolehPasang(k, jalur, petak) {
+  const isi = isiPetak(jalur, petak), kubah = kubahDi(jalur, petak);
+  return k == "Mutiara" ? isi?.k != "Duri" && !(kubah?.hp >= 100) : !isi && !(k == "Duri" && kubah);
+}
 const tempatTerompet = (jalur) => { const h = G.D.maps[G.map].horn; return V([h[0], h[1], at(jalur, 1).z]); };
 const titik = (p, x, y, z) => p.clone().add(V([x, y, z]));
 
@@ -201,6 +207,16 @@ function kejadian(e) {
       const sasaran = titik(at(e.lane, e.to), -2.7, 3, 0); // bagian depan badan musuh, supaya hantamannya terlihat
       sasaran.x = Math.max(sasaran.x, m.x + 1);
       P.shoot(m, sasaran, es);
+      break;
+    }
+    case "semprot": {
+      if (u) P.play(u.a, "aksi");
+      const pusat = u ? u.pos.clone().add(V(P.rigs.ringan.Teritip.muzzle)) : titik(p, 2, 3, 0);
+      for (const [l, x] of e.path) {
+        const m = titik(pusat, 0, 0, (l - e.lane) * 1.1), q = titik(at(l, x), -2.7, 3, 0);
+        if (l == e.lane) P.sparks("moncong", m);
+        P.shoot(m, q);
+      }
       break;
     }
     case "lontar": {
@@ -299,8 +315,8 @@ function bimbing(s) {
   if (performance.now() > pesanAkhir) pesan(isi, false, 0.6);
 }
 function tandaiPetak() {
-  const isi = new Set([...penjaga.values()].map((u) => u.petak)), kosong = [];
-  if (kartu) for (let l = 1; l <= 5; l++) for (let c = 1; c <= 9; c++) if (!isi.has(kunci(l, c))) kosong.push([l, c]);
+  const kosong = [];
+  if (kartu) for (let l = 1; l <= 5; l++) for (let c = 1; c <= 9; c++) if (bolehPasang(kartu, l, c)) kosong.push([l, c]);
   P.tandai(kosong);
 }
 function kunciKartu() {
@@ -366,10 +382,11 @@ function petakDi(x, y) {
 function ketuk(x, y) {
   if (layar != "main") return;
   const { badan, lantai } = petakDi(x, y);
-  const kosong = lantai && !isiPetak(...lantai);
-  if (kartu && kosong) { P.sorotPetak(0); return void lakukan("pasang", ...lantai, kartu); }
+  const kosong = lantai && !isiPetak(...lantai) && !kubahDi(...lantai);
+  const tuju = kartu == "Mutiara" && badan ? badan : lantai; // kubah boleh ditaruh dengan mengetuk badan penjaganya
+  if (kartu && tuju && bolehPasang(kartu, ...tuju)) { P.sorotPetak(0); return void lakukan("pasang", ...tuju, kartu); }
   const isi = badan || (lantai && !kosong ? lantai : null);
-  if (isi) { if (kartu) pilihKartu(kartu); dipilih = isi; P.sorotPetak(...isi, ...jarak(isiPetak(...isi)?.k)); return void perbaruiPilihan(); }
+  if (isi) { if (kartu) pilihKartu(kartu); dipilih = isi; P.sorotPetak(...isi, ...jarak((isiPetak(...isi) || kubahDi(...isi))?.k)); return void perbaruiPilihan(); }
   if (dipilih) return tutupPilihan();
   if (kosong && !kartu) pesan("Pilih kartu penjaga dulu");
 }
@@ -413,7 +430,7 @@ function bingkai(dt, asli) {
   P.stepFx(dt);
   aturKamera(asli);
   if (G.papan && layar != "menu") {
-    for (const u of penjaga.values()) if (u.hp < 100) batang(u.pos, 7, u.hp, "#7ace8c");
+    for (const u of penjaga.values()) if (u.hp < 100) u.k == "Mutiara" ? batang(u.pos, 8.6, u.hp, "#f0a8dc") : batang(u.pos, 7, u.hp, "#7ace8c");
     for (const e of musuh.values()) if (e.hp < 100) batang(e.pos, G.D.rigs[e.k].height || 6, e.hp, "#ff7a62");
     pena.textAlign = "center"; pena.lineJoin = "round"; pena.lineWidth = 5; pena.strokeStyle = "#40230a";
     angka = angka.filter((n) => {
@@ -559,7 +576,7 @@ function selesai(menang) {
 
 /* ---------- galeri karakter ---------- */
 const GERAK = { diam: "Diam", aksi: "Aksi", muncul: "Muncul", serang: "Menyerang", mati: "Roboh", bangun: "Bangun", siap: "Siap", kunyah: "Mengunyah", lelah: "Retak", habis: "Terpakai" };
-const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup", Setrum: "Sambar", Cumi: "Hembus", KudaLaut: "Tembak", Kerang: "Telan", Sungut: "Melambai", Duri: "Tusuk", Penyu: "Lontar", Obor: "Mengamuk", Magnet: "Tarik" };
+const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup", Setrum: "Sambar", Cumi: "Hembus", KudaLaut: "Tembak", Kerang: "Telan", Sungut: "Melambai", Duri: "Tusuk", Penyu: "Lontar", Obor: "Mengamuk", Magnet: "Tarik", Teritip: "Tembak", Mutiara: "Menutup" };
 const galeri = { rusak: 0, tuju: 0, k: "Tungku", a: null, hilang: null, tunggu: 0 };
 function namaKarakter(k) { return [...daftar.penjaga, ...daftar.musuh].find((x) => x.kind == k)?.name || "Terompet Kabut"; }
 function pilihKarakter(k) {
@@ -591,8 +608,9 @@ function gerakkan(g) {
     P.play(a, k == "Jangkar" && g == "aksi" && a.base == "lelah" ? "kenaLelah" : g);
   }
   if (g == "aksi") {
-    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema", Setrum: "sambar", Cumi: "beku", KudaLaut: "tembak", Kerang: "lahap", Duri: "tusuk", Penyu: "lontar", Magnet: "cabut" }[k]);
+    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema", Setrum: "sambar", Cumi: "beku", KudaLaut: "tembak", Kerang: "lahap", Duri: "tusuk", Penyu: "lontar", Magnet: "cabut", Teritip: "semprot", Mutiara: "pasang" }[k]);
     if (k == "Meriam") { const s = V(m).add(V([0, 1, 0])); P.shoot(s, titik(s, 15, -3, 0)); P.sparks("moncong", s); }
+    else if (k == "Teritip") for (let i = -2; i <= 2; i++) { const s = V(m).add(V([0, 1, i * 1.1])); if (!i) P.sparks("moncong", s); P.shoot(s, titik(s, 14, -3, i * 6)); }
     else if (k == "Penyu") P.nanti(0.08, () => { const s = V(m).add(V([0, 1, 0])); P.lontar(s, titik(s, 10, -7.5, 0), 0.77); });
     else if (k == "Magnet") { const s = V(m).add(V([0, 1, 0])); P.cabut(titik(s, 9, -5, 0), s); }
     else if (k == "Obor") { P.nanti(0.8, () => { S.bunyi("bakar"); for (let i = 0; i < 4; i++) P.nanti(i * 0.06, () => P.semburApi(V([4 + i * 3.5, 1, 0]))); }); galeri.hilang = 0.88; }
@@ -634,7 +652,7 @@ G.cv.addEventListener("pointermove", (e) => {
   const p = jari.get(e.pointerId);
   if (!p) {
     // tetikus tanpa menekan: sorot petak yang akan dipakai
-    if (e.pointerType == "mouse" && kartu && layar == "main") { const q = petakDi(e.clientX, e.clientY).lantai; q && !isiPetak(...q) ? P.sorotPetak(...q, ...jarak(kartu)) : P.sorotPetak(0); }
+    if (e.pointerType == "mouse" && kartu && layar == "main") { const q = petakDi(e.clientX, e.clientY).lantai; q && bolehPasang(kartu, ...q) ? P.sorotPetak(...q, ...jarak(kartu)) : P.sorotPetak(0); }
     return;
   }
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -668,10 +686,11 @@ $("kartu").addEventListener("pointerdown", (e) => {
   const b = e.target.closest("button");
   if (b) { seret = { k: b.dataset.k, x: e.clientX, y: e.clientY, jalan: false }; b.setPointerCapture(e.pointerId); }
 });
+$("kartu").addEventListener("wheel", (e) => { $("kartu").scrollLeft += e.deltaY; }, { passive: true }); // roda tetikus menggeser deretan kartu
 $("kartu").addEventListener("pointermove", (e) => {
   if (!seret) return;
   if (!seret.jalan && Math.hypot(e.clientX - seret.x, e.clientY - seret.y) > 14 && (e.pointerType == "mouse" || Math.abs(e.clientY - seret.y) > Math.abs(e.clientX - seret.x))) { seret.jalan = true; if (kartu != seret.k) pilihKartu(seret.k); }
-  if (seret.jalan) { const q = e.clientY < T ? petakDi(e.clientX, e.clientY).lantai : null; q && !isiPetak(...q) ? P.sorotPetak(...q, ...jarak(seret.k)) : P.sorotPetak(0); }
+  if (seret.jalan) { const q = e.clientY < T ? petakDi(e.clientX, e.clientY).lantai : null; q && bolehPasang(seret.k, ...q) ? P.sorotPetak(...q, ...jarak(seret.k)) : P.sorotPetak(0); }
 });
 const lepasKartu = (e) => {
   const s = seret;
@@ -680,7 +699,7 @@ const lepasKartu = (e) => {
   s.klik = true; abaikanKlik = performance.now();
   P.sorotPetak(0);
   const q = e.type == "pointerup" && e.clientY < T ? petakDi(e.clientX, e.clientY).lantai : null;
-  if (q && kartu == s.k && !isiPetak(...q)) lakukan("pasang", ...q, s.k);
+  if (q && kartu == s.k && bolehPasang(s.k, ...q)) lakukan("pasang", ...q, s.k);
   if (kartu) pilihKartu(kartu);
 };
 let abaikanKlik = -1e9;

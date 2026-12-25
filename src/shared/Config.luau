@@ -19,7 +19,7 @@ Config.SELL_RATE = 0.5
 -- nyawa musuh per peta, dari yang termudah; peta yang tidak tertulis = 1
 Config.MAP_HP = { Teras = 1, Kapal = 1.3, Gua = 1.6, Kota = 2, Beku = 2.2, Dermaga = 2.5 }
 
-Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Cumi", "KudaLaut", "Kerang", "Setrum", "Sungut", "Duri", "Penyu", "Obor", "Magnet" }
+Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Cumi", "KudaLaut", "Kerang", "Setrum", "Sungut", "Duri", "Penyu", "Obor", "Magnet", "Teritip", "Mutiara" }
 Config.UNITS = {
 	Tungku = { name = "Lentera", cost = 50, hp = 80, info = "Menghasilkan Bara", income = 25, every = 9 },
 	Meriam = { name = "Kepiting Meriam", cost = 100, hp = 110, info = "Menembak lurus sejauh 4 petak", damage = 22, every = 1.4, range = 4 },
@@ -78,6 +78,15 @@ Config.UNITS = {
 	Magnet = {
 		name = "Siput Magnet", cost = 125, hp = 200, info = "Mencabut besi Kepiting dan Hantu", unlock = "Beku",
 		every = 7, reach = 3.5, strip = 0.45, dull = 0.4,
+	},
+	-- satu peluru untuk tiap jalur, sampai dua jalur ke atas dan ke bawah
+	Teritip = {
+		name = "Teritip Lima Moncong", cost = 250, hp = 200, info = "Menembak 5 jalur, 3 petak", unlock = "Beku",
+		damage = 17, every = 1.5, range = 3, spread = 2,
+	},
+	-- satu-satunya yang dipasang di petak berisi penjaga; musuh harus memecahkannya dulu
+	Mutiara = {
+		name = "Kubah Mutiara", cost = 100, hp = 650, info = "Dipasang di atas penjaga lain", unlock = "Beku", shell = true,
 	},
 }
 
