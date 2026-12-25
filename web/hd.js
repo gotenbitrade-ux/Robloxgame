@@ -109,6 +109,8 @@ export default (T, R, S, cam) => {
     kain: ["kayu", 0.5, 0.03, { roughness: 0.88, side: T.DoubleSide }],
     tali: ["kayu", 0.6, 0.03, { roughness: 0.9 }],
     mosaik: ["halus", 0.3, 0.02, { roughness: 0.2 }],
+    karat: ["batu", 0.2, 0.07, { roughness: 0.62, metalness: 0.25 }],
+    sisik: ["kulit", 0.5, 0.03, { roughness: 0.2 }],
     jeli: ["halus", 0.12, 0.003, { roughness: 0.14 }],
   };
   const STY = [
@@ -133,6 +135,8 @@ export default (T, R, S, cam) => {
     "kulit",
     "jeli",
     "jeli",
+    "karat",
+    "sisik",
   ];
   // Batu yang bisa digigit dan retak. rs = kerusakan tiap batu (0 utuh .. 1 hancur), at = letak bagian ini di badan.
   // Gigitan: titik-titik mesh di dalam bola didorong ke permukaannya sehingga batunya benar-benar cekung.

@@ -388,7 +388,272 @@ local function jellyZap(t: number): Pose
 	return pose
 end
 
+---------------------------------------------------------------- kepiting karat
+local function rustWalk(t: number): Pose
+	local w = t * TAU / 1.8
+	local pose: Pose = {
+		akar = { 0, math.abs(sin(w)) * 0.12, 0, sin(w) * 0.035, 0, 0 },
+		badan = { 0, 0, 0, 0, sin(w) * 0.05, sin(w * 2) * 0.02 },
+		mata = { 0, sin(w * 2) * 0.05, 0, 0, sin(w) * 0.1, 0 },
+	}
+	for i = 1, 2 do
+		local s = if i == 1 then -1 else 1
+		pose["capit" .. i] = { 0, 0, 0, 0, sin(w + i) * 0.08, 0.05 + sin(w + i * 2) * 0.07 }
+		pose["jari" .. i] = { 0, 0, 0, 0, 0, -0.1 - math.max(sin(w * 2 + i * s), 0) * 0.18 }
+	end
+	for i = 1, 6 do -- kaki berselang-seling
+		local s = if i <= 3 then -1 else 1
+		local k = w * 2 + i * math.pi
+		pose["kaki" .. i] = { sin(k) * 0.3, math.max(cos(k), 0) * 0.4, 0, -s * math.max(cos(k), 0) * 0.12, 0, 0 }
+	end
+	return pose
+end
+-- kedua capit menghantam bergantian sambil menjepit
+local function rustHit(t: number): Pose
+	local pose = rustWalk(0)
+	for i = 1, 2 do
+		local o = (i - 1) * 0.65
+		local up, down = pulse(t, o, o + 0.24, o + 0.36), pulse(t, o + 0.28, o + 0.38, o + 0.6)
+		pose["capit" .. i] = { down * 0.5, up * 0.3, 0, 0, 0, 0.05 + up * 0.85 - down * 0.22 }
+		pose["jari" .. i] = { 0, 0, 0, 0, 0, -0.1 - up * 0.75 + down * 0.15 }
+		pose.badan[1] += down * 0.3
+		pose.badan[5] += (if i == 1 then 1 else -1) * down * 0.12
+		pose.badan[6] += up * 0.07 - down * 0.08
+		pose.mata[2] += up * 0.12
+	end
+	return pose
+end
+local function sunk(idle: (number) -> Pose, depth: number): (number) -> Pose
+	return function(t)
+		local pose = idle(t)
+		local k = smooth(t, 0, 0.75)
+		local root = pose.akar or { 0, 0, 0, 0, 0, 0 }
+		pose.akar = { root[1], root[2] - (1 - k) * depth, root[3], root[4], root[5], root[6] - (1 - k) * 0.3 }
+		return pose
+	end
+end
+-- terbalik, kaki mengejang, lalu tenggelam
+local function rustDie(t: number): Pose
+	local flip, sink = smooth(t, 0, 0.4), smooth(t, 0.55, 0.98)
+	local pose = rustWalk(0)
+	pose.akar = { 0, sin(flip * math.pi) * 2 + flip * 4.3 - sink * 6.5, 0, flip * math.pi, 0, 0 }
+	for i = 1, 6 do
+		pose["kaki" .. i] = { 0, 0, 0, sin(t * 40 + i) * 0.25 * flip, 0, 0 }
+	end
+	return pose
+end
+
+---------------------------------------------------------------- belut kilat
+local function eel(w: number, k: number): Pose
+	local pose: Pose = {
+		akar = { 0, 0.1 + sin(w * 2) * 0.08, 0, 0, 0, 0 },
+		kepala = { 0, 0, 0, sin(w) * 0.05, -sin(w + 0.5) * 0.16 * k, sin(w * 2) * 0.04 },
+		rahang = { 0, 0, 0, 0, 0, -0.05 - (sin(w * 2) + 1) * 0.05 },
+		sirip1 = { 0, 0, 0, 0.1 + sin(w * 2) * 0.25, sin(w) * 0.12, 0 },
+		sirip2 = { 0, 0, 0, -0.1 - sin(w * 2) * 0.25, sin(w) * 0.12, 0 },
+	}
+	for i = 1, 5 do -- gelombang merambat dari kepala ke ekor
+		pose["ruas" .. i] = { 0, 0, 0, 0, sin(w - i * 0.95) * (0.08 + i * 0.05) * k, 0 }
+	end
+	return pose
+end
+local function eelSwim(t: number): Pose
+	return eel(t * TAU / 0.9, 1)
+end
+-- menarik kepala ke belakang, lalu menerkam
+local function eelBite(t: number): Pose
+	local back, snap = pulse(t, 0, 0.3, 0.42), pulse(t, 0.34, 0.44, 0.78)
+	local pose = eel(t * TAU / 0.8, 0.45)
+	pose.akar[1] += snap * 1.1 - back * 0.7
+	pose.kepala[6] += back * 0.4 - snap * 0.12
+	pose.rahang[6] -= back * 0.55 + smooth(t, 0.3, 0.38) * (1 - smooth(t, 0.4, 0.46)) * 0.3
+	pose.ruas1[6] = back * 0.18 - snap * 0.12
+	return pose
+end
+local function eelDie(t: number): Pose
+	local roll, sink = smooth(t, 0, 0.35), smooth(t, 0.4, 0.95)
+	local pose = eel(0, 1)
+	pose.akar = { 0, sin(roll * math.pi) * 1.6 + roll * 1.6 - sink * 6, 0, roll * math.pi * 0.9, 0, 0 }
+	pose.rahang[6] = -0.5 * roll
+	for i = 2, 5 do
+		pose["ruas" .. i][6] = -roll * 0.22
+		pose["ruas" .. i][5] = sin(t * 46 + i) * 0.16 * (1 - sink)
+	end
+	return pose
+end
+
+---------------------------------------------------------------- gurita kelam
+local ARMS = { 0.32, -0.32, 0.98, -0.98, 1.75, -1.75, 2.62, -2.62 }
+-- arm(i) = angkat pangkal, tekuk ujung
+local function kraken(w: number, arm: (number) -> (number, number)): Pose
+	local pose: Pose = {
+		akar = { 0, 0.12 + sin(w) * 0.12, 0, sin(w) * 0.025, 0, 0 },
+		badan = { 0, 0, 0, 0, 0, 0, 1 },
+		kepala = { 0, 0, 0, -sin(w) * 0.04, sin(w) * 0.05, sin(w * 2) * 0.025, 1 + sin(w * 2) * 0.02 },
+		alis = { 0, sin(w * 2) * 0.06, 0, 0, 0, 0 },
+	}
+	for i, a in ARMS do
+		local lift, curl = arm(i)
+		lift += sin(w + i * 1.7) * 0.07
+		curl += sin(w + i * 1.7 - 0.9) * 0.14
+		pose["tentakel" .. i] = { 0, 0, 0, -sin(a) * lift, sin(w + i) * 0.07, cos(a) * lift }
+		pose["ujung" .. i] = { 0, 0, 0, -sin(a) * curl, 0, cos(a) * curl }
+	end
+	return pose
+end
+local function krakenWalk(t: number): Pose
+	local w = t * TAU / 2.4
+	return kraken(w, function(i)
+		if i == 3 or i == 4 then
+			return 0, 0
+		end
+		local step = math.max(sin(w * 2 + (if i % 4 < 2 then 0 else math.pi)), 0)
+		return step * 0.16, step * 0.2
+	end)
+end
+-- dua tentakel depan menghantam lantai bergantian
+local function krakenHit(t: number): Pose
+	local shakeY, lean = 0, 0
+	local pose = kraken(t * TAU / 1.6, function(i)
+		if i ~= 3 and i ~= 4 then
+			return 0, 0
+		end
+		local o = if i == 3 then 0 else 0.8
+		local up, down = pulse(t, o, o + 0.32, o + 0.48), pulse(t, o + 0.38, o + 0.5, o + 0.78)
+		shakeY += down * 0.25
+		lean += up * 0.1 - down * 0.16
+		return up * 0.3 - down * 1.05, up * 0.35 - down * 0.75
+	end)
+	pose.akar[2] -= shakeY
+	pose.kepala[6] += lean
+	pose.alis[2] -= shakeY * 0.5
+	return pose
+end
+local function krakenDie(t: number): Pose
+	local up, down = pulse(t, 0, 0.2, 0.45), smooth(t, 0.25, 0.97)
+	local pose = kraken(0, function()
+		return up * 0.7 - down * 0.25, up * 0.5
+	end)
+	pose.akar = { 0, up * 1.2 - down * 6, 0, 0, 0, sin(t * 50) * 0.04 }
+	pose.kepala[6] = up * 0.3 + down * 0.5
+	pose.badan[7] = 1 - down * 0.45
+	return pose
+end
+
+---------------------------------------------------------------- kerang pelahap
+-- gape: 1 = terbuka lebar, 0 = tertutup rapat
+local function clam(gape: number, bob: number): Pose
+	return {
+		bawah = { 0, bob, 0, 0, 0, 0 },
+		atas = { 0, 0, 0, 0, 0, 0.22 + (gape - 1) * 0.95 },
+		mantel = { (gape - 1) * 0.5, (gape - 1) * 0.95, 0, 0, 0, 0 },
+		lidah = { (gape - 1) * 0.5, (gape - 1) * 0.35, 0, 0, 0, 0 },
+	}
+end
+local function clamIdle(t: number): Pose
+	local w = t * TAU / 2.8
+	local pose = clam(1 + sin(w) * 0.09, sin(w) * 0.05)
+	pose.lidah[6] = sin(w * 2) * 0.05
+	return pose
+end
+local function clamChew(t: number): Pose
+	local w = t * TAU / 0.9
+	local pose = clam(0.1 + math.max(sin(w), 0) * 0.2, math.abs(sin(w)) * 0.12)
+	pose.bawah[4], pose.bawah[5] = sin(w) * 0.05, cos(w) * 0.04
+	return pose
+end
+-- menerkam ke depan, lalu mengatup
+local function clamSnap(t: number): Pose
+	local lunge = pulse(t, 0, 0.12, 0.45)
+	local pose = clam(1 + pulse(t, 0, 0.08, 0.16) * 0.45 - smooth(t, 0.12, 0.2) * 0.95, pulse(t, 0.16, 0.24, 0.5) * 0.5)
+	pose.akar = { lunge * 1.6, lunge * 0.4, 0, 0, 0, -lunge * 0.14 }
+	pose.alas = { -lunge * 1.6, -lunge * 0.4, 0, 0, 0, 0 }
+	return pose
+end
+
+---------------------------------------------------------------- kuda laut kembar
+local function twins(w: number, kick1: number, kick2: number): Pose
+	local pose: Pose = {}
+	for n = 1, 2 do
+		local k, o = if n == 1 then kick1 else kick2, (n - 1) * 2.2
+		pose["badan" .. n] = { -k * 0.12, 0, 0, sin(w + o) * 0.05, 0, sin(w + o) * 0.04 + k * 0.12 }
+		pose["kepala" .. n] = { -k * 0.4, sin(w + o) * 0.06, 0, 0, sin(w + o + 1) * 0.07, sin(w * 2 + o) * 0.03 + k * 0.16 }
+	end
+	return pose
+end
+local function twinsIdle(t: number): Pose
+	return twins(t * TAU / 2.2, 0, 0)
+end
+-- jingga menembak di awal, toska menyusul 0,22 detik kemudian
+local function twinsShoot(t: number): Pose
+	local function kick(s: number): number
+		return smooth(s, 0, 0.05) * (1 - smooth(s, 0.08, 0.34))
+	end
+	return twins(t * TAU / 2.2, kick(t), kick(t - 0.22))
+end
+
+---------------------------------------------------------------- cumi beku
+local function squid(w: number, puffed: number, lid: number): Pose
+	local pose: Pose = {
+		kepala = { 0, sin(w) * 0.08, 0, 0, sin(w) * 0.04, 0, 1 + sin(w) * 0.015 },
+		tudung = { 0, 0, 0, 0, 0, sin(w - 0.7) * 0.05 },
+		kelopak = { 0, lid, 0, 0, 0, 0 },
+		moncong = { 0, 0, 0, 0, 0, 0, puffed },
+	}
+	for i = 1, 7 do
+		local a = (i - 1) / 7 * TAU + 0.45
+		local k = 0.05 + sin(w - i * 1.1) * 0.06
+		pose["tentakel" .. i] = { 0, 0, 0, -sin(a) * k, 0, cos(a) * k }
+	end
+	return pose
+end
+local function squidIdle(t: number): Pose
+	-- matanya terpejam pelan, lalu terbuka lagi
+	return squid(t * TAU / 3, 1, -0.28 * pulse(t, 1, 1.7, 2.4))
+end
+local function squidBlow(t: number): Pose
+	local kick = smooth(t, 0, 0.06) * (1 - smooth(t, 0.12, 0.5))
+	local pose = squid(t * TAU / 3, 1 + kick * 0.22, kick * 0.3)
+	pose.kepala[1], pose.kepala[6], pose.kepala[7] = -kick * 0.35, kick * 0.1, 1 - kick * 0.05
+	pose.tudung[6] += kick * 0.2
+	return pose
+end
+
 Anim.CLIPS = {
+	Kerang = {
+		diam = { length = 2.8, loop = true, pose = clamIdle },
+		kunyah = { length = 0.9, loop = true, pose = clamChew },
+		aksi = { length = 0.55, loop = false, pose = clamSnap },
+		muncul = { length = 0.5, loop = false, pose = landing(clamIdle) },
+	},
+	KudaLaut = {
+		diam = { length = 2.2, loop = true, pose = twinsIdle },
+		aksi = { length = 0.65, loop = false, pose = twinsShoot },
+		muncul = { length = 0.5, loop = false, pose = landing(twinsIdle) },
+	},
+	Cumi = {
+		diam = { length = 3, loop = true, pose = squidIdle },
+		aksi = { length = 0.55, loop = false, pose = squidBlow },
+		muncul = { length = 0.5, loop = false, pose = landing(squidIdle) },
+	},
+	Kepiting = {
+		diam = { length = 1.8, loop = true, pose = rustWalk },
+		serang = { length = 1.3, loop = true, pose = rustHit },
+		muncul = { length = 0.8, loop = false, pose = sunk(rustWalk, 6) },
+		mati = { length = 0.98, loop = false, pose = rustDie },
+	},
+	Belut = {
+		diam = { length = 0.9, loop = true, pose = eelSwim },
+		serang = { length = 0.8, loop = true, pose = eelBite },
+		muncul = { length = 0.8, loop = false, pose = sunk(eelSwim, 6) },
+		mati = { length = 0.95, loop = false, pose = eelDie },
+	},
+	Gurita = {
+		diam = { length = 2.4, loop = true, pose = krakenWalk },
+		serang = { length = 1.6, loop = true, pose = krakenHit },
+		muncul = { length = 0.8, loop = false, pose = sunk(krakenWalk, 12) },
+		mati = { length = 0.97, loop = false, pose = krakenDie },
+	},
 	Hantu = {
 		diam = { length = 2.4, loop = true, pose = ghostFloat },
 		serang = { length = 1.2, loop = true, pose = ghostHit },
@@ -474,6 +739,8 @@ function Anim.syncUnit(p: Player, hp: number, armed: boolean, hurt: boolean)
 	if p.kind == "Landak" and armed and p.base ~= "siap" then
 		p.base = "siap"
 		Anim.play(p, "bangun")
+	elseif p.kind == "Kerang" then
+		Anim.setBase(p, if armed then "kunyah" else "diam")
 	elseif clips.lelah then
 		Anim.setBase(p, if hp <= 50 then "lelah" else "diam")
 		if hurt and clips[p.clip].loop then

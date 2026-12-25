@@ -31,8 +31,8 @@ local function dump(d: any, group: string): any
 	}
 end
 local out: any = { rigs = Rigs.LIST, colors = Rigs.COLORS, statis = {}, maps = {} }
-for _, kind in { "Genderang", "Kepiting", "Belut", "Gurita" } do
-	local model = if kind == "Genderang" then Views.unit(kind) else Views.enemy(kind)
+for _, kind in { "Genderang" } do
+	local model = Views.unit(kind)
 	local list = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and Kit.carved(d) then table.insert(list, dump(d, "")) end

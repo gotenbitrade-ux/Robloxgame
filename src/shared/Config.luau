@@ -19,7 +19,7 @@ Config.SELL_RATE = 0.5
 -- nyawa musuh per peta, dari yang termudah; peta yang tidak tertulis = 1
 Config.MAP_HP = { Teras = 1, Kapal = 1.3, Gua = 1.6, Kota = 2, Beku = 2.2, Dermaga = 2.5 }
 
-Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Setrum" }
+Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Cumi", "KudaLaut", "Kerang", "Setrum" }
 Config.UNITS = {
 	Tungku = { name = "Lentera", cost = 50, hp = 80, info = "Menghasilkan Bara", income = 25, every = 9 },
 	Meriam = { name = "Kepiting Meriam", cost = 100, hp = 110, info = "Menembak lurus sejauh 4 petak", damage = 22, every = 1.4, range = 4 },
@@ -36,7 +36,21 @@ Config.UNITS = {
 		name = "Buntal Petasan", cost = 150, hp = 200, info = "Meledak sekali, area luas", once = true,
 		damage = 450, fuse = 0.9, radius = 1.8,
 	},
-	-- hadiah menang di Kapal Karam; sambarannya melompat ke musuh lain di dekat sasaran
+	-- hadiah menang di Teras Karang
+	Cumi = {
+		name = "Cumi Beku", cost = 125, hp = 110, info = "Memperlambat musuh, 4 petak", unlock = "Teras",
+		damage = 14, every = 1.5, range = 4, slow = 2.5,
+	},
+	KudaLaut = {
+		name = "Kuda Laut Kembar", cost = 200, hp = 140, info = "Menembak dua kali, 4 petak", unlock = "Teras",
+		damage = 21, every = 1.4, range = 4, shots = 2, gap = 0.22,
+	},
+	-- hadiah menang di Kapal Karam. Kerang menelan musuh apa pun kecuali bos, lalu lama mengunyah
+	Kerang = {
+		name = "Kerang Pelahap", cost = 150, hp = 320, info = "Menelan satu musuh, lalu mengunyah", unlock = "Kapal",
+		damage = 300, chew = 16, range = 1,
+	},
+	-- sambarannya melompat ke musuh lain di dekat sasaran
 	Setrum = {
 		name = "Ubur Listrik", cost = 175, hp = 110, info = "Sambaran melompat ke 3 musuh", unlock = "Kapal",
 		damage = 30, every = 1.7, range = 3, jumps = 2, jump = 2.2, fade = 0.75,
@@ -52,7 +66,7 @@ Config.ENEMIES = {
 	-- Belut pindah ke jalur sebelah satu kali di tengah jalan
 	Belut = { name = "Belut Kilat", hp = 95, speed = 0.62, attack = 14, core = 10, reward = 10, switchAt = 6 },
 	-- Gurita memanggil Ubur di jalur sebelah
-	Gurita = { name = "Gurita Kelam", hp = 2600, speed = 0.13, attack = 70, core = 60, reward = 120, summonEvery = 9 },
+	Gurita = { name = "Gurita Kelam", hp = 2600, speed = 0.13, attack = 70, core = 60, reward = 120, summonEvery = 9, boss = true },
 	-- Hantu melayang menembus Batu Kantuk; penjaga lain tetap menahannya
 	Hantu = { name = "Hantu Pelaut", hp = 240, speed = 0.26, attack = 26, core = 15, reward = 16, phases = "Jangkar" },
 }

@@ -5,7 +5,8 @@ Sim.__index = Sim
 export type Unit = {
 	id: number, kind: string, lane: number, col: number, owner: any,
 	hp: number, maxHp: number, level: number, timer: number, spent: number,
-	armed: boolean, -- ranjau sudah siap
+	armed: boolean, -- ranjau sudah siap, atau kerang sedang mengunyah
+	shot: number, -- tembakan ke berapa dalam satu rentetan
 }
 export type Enemy = {
 	id: number, kind: string, lane: number, x: number,
@@ -147,7 +148,7 @@ function Sim.place(self: SimT, pid: any, kind: any, lane: any, col: any): (boole
 	local unit: Unit = {
 		id = self:_id(), kind = kind, lane = lane, col = col, owner = pid,
 		hp = def.hp, maxHp = def.hp, level = 1,
-		timer = def.fuse or (def.every and def.every * 0.6) or 0, spent = def.cost, armed = false,
+		timer = def.fuse or (def.every and def.every * 0.6) or 0, spent = def.cost, armed = false, shot = 0,
 	}
 	self.units[unit.id] = unit
 	self.grid[key(lane, col)] = unit
@@ -303,7 +304,7 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 				self:_hurt(enemy, def.damage)
 			end
 		end
-	elseif unit.kind == "Meriam" then
+	elseif unit.kind == "Meriam" or unit.kind == "KudaLaut" or unit.kind == "Cumi" then
 		local target: Enemy? = nil
 		for _, enemy in self.enemies do
 			if enemy.lane == unit.lane and enemy.x >= unit.col - 0.3 and enemy.x <= unit.col + def.range + 0.5 then
@@ -313,11 +314,45 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 			end
 		end
 		if target then
-			unit.timer = def.every
-			self:_emit({ t = "tembak", lane = unit.lane, x = unit.col, to = target.x })
+			unit.shot = unit.shot % (def.shots or 1) + 1
+			unit.timer = if unit.shot < (def.shots or 1) then def.gap else def.every
+			self:_emit({ t = if def.slow then "beku" else "tembak", lane = unit.lane, x = unit.col, to = target.x, n = unit.shot })
+			if def.slow then
+				target.slow = math.max(target.slow, def.slow)
+			end
 			self:_hurt(target, def.damage * power)
 		else
-			unit.timer = 0
+			unit.timer, unit.shot = 0, 0
+		end
+	elseif unit.kind == "Kerang" then
+		if unit.armed then -- selesai mengunyah
+			unit.armed = false
+			self.unitVersion += 1
+		end
+		unit.timer = 0
+		local prey: Enemy? = nil
+		for _, enemy in self.enemies do
+			if enemy.lane == unit.lane and enemy.x >= unit.col - 0.3 and enemy.x <= unit.col + def.range + 0.3 then
+				if not prey or enemy.x < prey.x then
+					prey = enemy
+				end
+			end
+		end
+		if prey then
+			unit.armed = true
+			unit.timer = def.chew / power
+			self.unitVersion += 1
+			local foe = self.config.ENEMIES[prey.kind]
+			local whole = foe.boss ~= true
+			self:_emit({ t = "lahap", lane = unit.lane, x = unit.col, to = prey.x, id = prey.id, utuh = whole })
+			if whole then
+				self.enemies[prey.id] = nil
+				for pid, money in self.players do
+					self.players[pid] = money + foe.reward
+				end
+			else
+				self:_hurt(prey, def.damage * power)
+			end
 		end
 	elseif unit.kind == "Setrum" then
 		-- sasaran pertama di jalurnya sendiri, lalu melompat ke musuh terdekat yang belum tersambar

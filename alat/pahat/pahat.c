@@ -5,7 +5,7 @@
 #include <string.h>
 typedef struct { float p[3], r[9], h[3]; int shape, style; float seed, round, blend; } Prim; // h = setengah ukuran; r = baris-baris matriks putar
 enum { KOTAK, BOLA, TABUNG };
-enum { HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU };
+enum { HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU, KARAT, SISIK };
 static inline float mx(float a,float b){return a>b?a:b;} static inline float mn(float a,float b){return a<b?a:b;}
 static inline float cl(float x,float a,float b){return x<a?a:x>b?b:x;}
 static inline unsigned hs(int x,int y,int z){unsigned h=x*374761393u+y*668265263u+z*2147483647u;h=(h^(h>>13))*1274126177u;return h^(h>>16);}
@@ -47,6 +47,8 @@ static float prim(const Prim*P,const float*w,int detail){float d[3]={w[0]-P->p[0
  case CANGKANG:{float an=atan2f(q[2],q[0]);v+=m*.12f*(1-fabsf(sinf(an*7)));break;}
  case SPIRAL:{ // cangkang siput: alur spiral di kedua sisi
   float x=q[0]/h[0],y=q[1]/h[1],rr=sqrtf(x*x+y*y)+1e-4f,an=atan2f(y,x),z=q[2]/h[2];float t=logf(rr/.05f)/.42f-(an+3.14159f)/6.28318f;float g=groove(t,.17f);float side=cl((fabsf(z)-.12f)*3,0,1);v+=h[2]*.115f*g*g*side-h[2]*.05f*side*(1-rr);v+=.03f*fbm(w[0]*2,w[1]*2,w[2]*2)+.012f*sinf(rr*70);break;}
+ case KARAT:{float a,b;cell(w[0]*.9f+s,w[1]*.9f,w[2]*.9f,&a,&b);v+=mn(m,.5f)*(.09f*fbm(w[0]*1.4f+s,w[1]*1.4f,w[2]*1.4f)+.05f*mx(fbm(w[0]*5,w[1]*5,w[2]*5+s),0)+.07f*(b-a<.06f));break;}
+ case SISIK:{float a,b;cell(w[0]*2.1f,w[1]*2.1f,w[2]*2.1f,&a,&b);v+=mn(m,.8f)*(.05f*a-.02f);break;}
  case DAGING:v+=mn(m,1)*(.045f*fbm(w[0]*1.3f+s,w[1]*1.3f,w[2]*1.3f)+.012f*fbm(w[0]*6,w[1]*6,w[2]*6));break;
  }
  return v;}

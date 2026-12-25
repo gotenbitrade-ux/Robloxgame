@@ -21,6 +21,12 @@ Rigs.COLORS = {
 	toska = { 54, 170, 176 }, toskaTua = { 30, 112, 132 }, perut = { 250, 236, 206 }, retak = { 46, 40, 52 }, bara = { 255, 140, 60 }, tali = { 190, 148, 84 }, teritip = { 232, 222, 200 }, mata = { 255, 186, 50 },
 	hantu = { 92, 224, 188 }, hantuMuda = { 158, 246, 218 }, hantuMata = { 96, 246, 255 }, jas = { 52, 56, 104 }, jasTua = { 40, 40, 66 }, topi = { 222, 208, 184 }, karat = { 148, 78, 46 },
 	jeli = { 156, 92, 236 }, jeliMuda = { 186, 104, 236 }, tembaga = { 224, 128, 48 }, karangMerah = { 232, 72, 100 }, karangOranye = { 246, 140, 40 }, karangUngu = { 180, 62, 200 },
+	karatTua = { 104, 66, 54 }, karatMerah = { 200, 48, 44 }, perutKerang = { 206, 160, 112 }, mataKuning = { 255, 214, 96 },
+	belut = { 24, 150, 196 }, perutBelut = { 226, 204, 146 }, sirip = { 255, 204, 44 }, kilat = { 255, 214, 40 }, mulut = { 176, 44, 56 }, gigi = { 250, 240, 214 },
+	gurita = { 104, 54, 140 }, guritaMuda = { 176, 78, 126 }, penghisap = { 216, 138, 218 }, luka = { 196, 54, 92 },
+	kulitKerang = { 222, 184, 152 }, mantel = { 40, 178, 204 }, mulutTua = { 116, 24, 76 }, lidah = { 226, 72, 122 }, mutiara = { 240, 222, 240 }, kerikil = { 104, 110, 96 },
+	kudaJingga = { 236, 92, 56 }, kudaToska = { 24, 164, 156 }, siripJingga = { 255, 176, 64 }, siripToska = { 124, 222, 196 }, lensa = { 104, 190, 236 },
+	cumi = { 126, 178, 230 }, tudung = { 92, 132, 220 }, es = { 92, 186, 224 }, salju = { 206, 232, 255 }, kristal = { 150, 216, 248 }, syal = { 196, 44, 60 },
 } :: { [string]: Vec }
 
 local PI = math.pi
@@ -571,7 +577,493 @@ local function setrum(): Rig
 	return b.rig
 end
 
+-- titik halus di sepanjang jalur p (Catmull-Rom); u dari 0 sampai #p - 1
+local function along(p: { Vec }, u: number): Vec
+	local i = math.clamp(math.floor(u), 0, #p - 2)
+	local t = u - i
+	local a, b2, c, d = p[math.max(i, 1)], p[i + 1], p[i + 2], p[math.min(i + 3, #p)]
+	local out = {}
+	for k = 1, #p[1] do
+		out[k] = 0.5 * (2 * b2[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b2[k] + 4 * c[k] - d[k]) * t * t + (3 * b2[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)
+	end
+	return out
+end
+
+---------------------------------------------------------------- kepiting karat (tebal dan lambat)
+local function karat(): Rig
+	local b = builder()
+	b.joint("badan", nil, 0, 2, 0)
+	b.joint("mata", "badan", 1.7, 2.6, 0)
+	-- perut dan mulut cemberut
+	b.add("badan", "bola", { 3.9, 2.1, 4.1 }, { -0.1, 1.95, 0 }, "perutKerang")
+	b.add("badan", "bola", { 1.2, 1.2, 2.1 }, { 1.75, 1.65, 0 }, "perutKerang")
+	for _, s in { -1, 1 } do
+		b.limb("badan", { 2.3, 2.05, 0 }, { 2.15, 1.55, 0.95 * s }, 0.42, "perutKerang")
+	end
+	-- tempurung: kubah besi dengan dua lapis pelat yang saling menumpuk
+	b.add("badan", "bola", { 4.7, 3.3, 5.1 }, { -0.4, 3.15, 0 }, "karatTua", "logam")
+	local function plate(a: number, r: number, y: number, slope: number, size: Vec)
+		b.add("badan", "kotak", size, { math.cos(a) * r - 0.4, y, math.sin(a) * r * 1.08 }, "karat", "logam", { 0, -a, -slope })
+	end
+	for i = 0, 8 do
+		local a = (i + 0.5) * PI * 2 / 9
+		plate(a, 2.25, 2.95, 0.75, { 1.5, 0.26, 2 })
+		b.add("badan", "bola", { 0.5, 0.5, 0.5 }, { math.cos(a) * 2.35 - 0.4, 3.1, math.sin(a) * 2.55 }, "karat", "logam")
+	end
+	for i = 0, 6 do
+		plate(i * PI * 2 / 7 + 0.2, 1.4, 4.25, 0.46, { 1.5, 0.26, 1.65 })
+	end
+	plate(0.6, 0.35, 4.8, 0.1, { 1.7, 0.26, 1.5 })
+	for i = 0, 3 do
+		local a = i * PI / 2 + 0.6
+		b.add("badan", "bola", { 0.42, 0.42, 0.42 }, { math.cos(a) * 1.4 - 0.4, 4.5, math.sin(a) * 1.5 }, "karat", "logam")
+	end
+	-- cincin gantungan kapal
+	b.drum("badan", 0.4, 1.2, { -1.5, 4.75, 0.5 }, "karat", "logam").rot = { 0, 0, PI / 2 + 0.3 }
+	for i = 0, 7 do
+		local a, c = i * PI / 4, (i + 1) * PI / 4
+		b.limb("badan", { -1.65 + math.cos(a) * 0.52, 5.5 + math.sin(a) * 0.52, 0.5 }, { -1.65 + math.cos(c) * 0.52, 5.5 + math.sin(c) * 0.52, 0.5 }, 0.32, "karat", "tabung", "logam")
+	end
+	for i, p in { { 0.5, 4.75, -1.1 }, { 0.05, 4.85, -1.35 }, { 0.45, 4.55, -1.6 }, { 1.2, 3.75, 1.7 }, { 0.8, 3.75, 2 }, { -2.2, 3.7, 1.5 } } do
+		b.drum("badan", 0.5, 0.72 - (i % 3) * 0.12, p, "teritip").rot = { p[3] * 0.25, 0, PI / 2 - p[1] * 0.2 }
+	end
+	b.limb("badan", { 0.2, 4.85, -0.9 }, { 1.6, 3.2, -1.7 }, 0.6, "kelpMuda", nil, nil, 0.25)
+	b.limb("badan", { -0.9, 4.75, 1.1 }, { -0.9, 2.7, 2.75 }, 0.65, "lumut", nil, nil, 0.25)
+	b.limb("badan", { -1.2, 4.6, -1.3 }, { -1.5, 2.8, -2.7 }, 0.6, "kelpMuda", nil, nil, 0.25)
+	-- mata bertangkai di bawah alis besi
+	for _, s in { -1, 1 } do
+		b.limb("mata", { 1.6, 1.9, 0.68 * s }, { 2.05, 2.75, 0.72 * s }, 0.42, "karatMerah")
+		b.add("mata", "bola", { 1.05, 1.1, 1.15 }, { 2.12, 3, 0.74 * s }, "mataKuning")
+		b.add("mata", "bola", { 0.2, 0.44, 0.42 }, { 2.62, 2.94, 0.62 * s }, "hitam")
+		b.add("mata", "bola", { 0.1, 0.14, 0.14 }, { 2.72, 3.06, 0.52 * s }, "putih", "neon")
+		b.add("mata", "kotak", { 0.95, 0.5, 1.4 }, { 2.25, 3.48, 0.78 * s }, "karat", "logam", { -0.3 * s, 0, -0.12 })
+		b.add("mata", "bola", { 0.24, 0.24, 0.24 }, { 2.72, 3.55, 1.12 * s }, "karat", "logam")
+	end
+	-- dua capit perisai; yang di sisi kamera lebih besar
+	for i, s in { -1, 1 } do
+		local k = if s < 0 then 1.18 else 0.92
+		local j, f = "capit" .. i, "jari" .. i
+		b.joint(j, "badan", 1.2, 1.9, 1.7 * s)
+		b.joint(f, j, 2.9, 1.3, 2.3 * s)
+		local function at(x: number, y: number, z: number): Vec
+			return { 2.6 + (x - 2.6) * k, 1.5 + (y - 1.5) * k, (2.4 + (z - 2.4) * k) * s }
+		end
+		b.limb(j, { 0.9, 1.9, 1.5 * s }, { 2, 1.75, 2.5 * s }, 0.95, "karatMerah")
+		b.limb(j, at(1.9, 1.6, 2.6), at(3.7, 1.6, 2.2), 2 * k, "karatMerah")
+		b.limb(j, at(1.75, 1.65, 2.62), at(2.55, 1.6, 2.5), 2.05 * k, "karat", "tabung", "logam")
+		b.limb(j, at(3, 2.15, 2.3), at(4.5, 1.5, 1.4), 0.95 * k, "karatMerah")
+		b.limb(f, at(2.7, 1, 2.3), at(4.25, 0.65, 1.35), 0.85 * k, "karatMerah")
+		for n = 0, 2 do
+			b.limb(j, at(3.45 + n * 0.36, 1.85 - n * 0.14, 2.02 - n * 0.24), at(3.4 + n * 0.36, 1.32 - n * 0.06, 1.95 - n * 0.24), 0.34 * k, "perutKerang")
+			b.limb(f, at(3.25 + n * 0.36, 0.9, 1.98 - n * 0.24), at(3.3 + n * 0.36, 1.25, 1.95 - n * 0.24), 0.32 * k, "perutKerang")
+		end
+		b.add(j, "bola", { 0.36, 0.36, 0.36 }, at(2.2, 2.55, 2.75), "karat", "logam")
+		b.add(j, "bola", { 0.36, 0.36, 0.36 }, at(2.2, 1.9, 3.5), "karat", "logam")
+		b.drum(j, 0.4, 0.52, at(2.2, 2.65, 2.2), "teritip")
+	end
+	for i = 1, 6 do
+		local s = if i <= 3 then -1 else 1
+		local x = ({ 0.6, -0.7, -1.9 })[(i - 1) % 3 + 1]
+		local out = x + (x + 0.7) * 0.45
+		local j = "kaki" .. i
+		b.joint(j, nil, x, 2, 1.8 * s)
+		b.limb(j, { x, 2, 1.6 * s }, { out, 2.45, 3 * s }, 0.8, "karat", nil, "logam")
+		b.limb(j, { (x + out) / 2, 2.3, 2.4 * s }, { out, 2.35, 3.1 * s }, 0.95, "karat", "tabung", "logam")
+		b.limb(j, { out, 2.45, 3 * s }, { out + (x + 0.7) * 0.15, 1.2, 3.55 * s }, 0.78, "karat", "tabung", "logam")
+		b.limb(j, { out, 1.6, 3.35 * s }, { out + (x + 0.7) * 0.25, 0, 3.6 * s }, 0.6, "karatMerah")
+	end
+	b.rig.yaw = PI + 0.4
+	b.rig.height = 6.9
+	return b.rig
+end
+
+---------------------------------------------------------------- belut kilat (cepat, pindah jalur)
+local function belut(): Rig
+	local b = builder()
+	-- x, y, z, tebal: dari leher ke ujung ekor
+	local path: { Vec } = {
+		{ 2.6, 2.15, 0, 2 }, { 1.7, 2.8, 0.1, 2.05 }, { 0.5, 3.15, 0.35, 2 }, { -0.7, 2.6, 0.3, 1.85 }, { -1.5, 1.6, -0.2, 1.7 },
+		{ -2.5, 0.95, -0.6, 1.5 }, { -3.7, 0.8, -0.25, 1.2 }, { -4.8, 0.85, 0.45, 0.85 }, { -5.5, 1.35, 0.6, 0.5 }, { -5.75, 2, 0.3, 0.2 },
+	}
+	b.joint("ruas1", nil, 1.1, 3, 0.2)
+	b.joint("kepala", "ruas1", 2.2, 2.45, 0)
+	b.joint("rahang", "kepala", 2.7, 1.65, 0)
+	for i = 2, 5 do
+		local p = path[({ 0, 4, 5, 6, 7 })[i]]
+		b.joint("ruas" .. i, "ruas" .. (i - 1), p[1], p[2], p[3])
+	end
+	local function jointAt(u: number): string
+		return "ruas" .. (if u < 3 then 1 elseif u < 4 then 2 elseif u < 5 then 3 elseif u < 6 then 4 else 5)
+	end
+	for n = 0, 31 do
+		local u = n / 31 * 9
+		local p = along(path, u)
+		b.add(jointAt(u), "bola", { p[4], p[4], p[4] * 0.96 }, { p[1], p[2], p[3] }, "belut")
+	end
+	-- garis petir menyala di kedua sisi
+	for _, s in { -1, 1 } do
+		local last: Vec? = nil
+		for n = 0, 15 do
+			local u = 0.7 + n * 0.44
+			local p, q = along(path, u), along(path, u + 0.05)
+			local tx, ty = q[1] - p[1], q[2] - p[2]
+			local l = math.sqrt(tx * tx + ty * ty)
+			local ux, uy = ty / l, -tx / l -- tegak lurus badan, ke arah punggung
+			local h = (if n % 2 == 0 then 0.52 else 0.02) * p[4] / 2
+			local side = math.sqrt((p[4] / 2) ^ 2 - h * h) + 0.03
+			local at = { p[1] + ux * h, p[2] + uy * h, p[3] + side * s }
+			if last then
+				b.limb(jointAt(u - 0.22), last, at, 0.17, "kilat", "kotak", "neon")
+			end
+			last = at
+		end
+	end
+	-- sirip punggung bergerigi seperti petir
+	local function fin(joint: string, a: Vec, c: Vec, wide: number, thick: number, color: string)
+		local dx, dy, dz = c[1] - a[1], c[2] - a[2], c[3] - a[3]
+		local len = math.sqrt(dx * dx + dy * dy + dz * dz)
+		b.add(joint, "bola", { len, wide, thick }, { (a[1] + c[1]) / 2, (a[2] + c[2]) / 2, (a[3] + c[3]) / 2 }, color, nil,
+			{ 0, math.atan2(-dz, dx), math.asin(math.clamp(dy / len, -1, 1)) })
+	end
+	fin("ruas1", { 2.5, 2.9, 0.05 }, { 1.2, 4.8, 0.2 }, 1, 0.26, "sirip")
+	fin("ruas1", { 1.8, 3.5, 0.15 }, { -0.35, 5.9, 0.35 }, 1.25, 0.28, "sirip")
+	fin("ruas1", { 0.7, 4, 0.3 }, { -1.55, 5.1, 0.35 }, 1.05, 0.26, "sirip")
+	fin("ruas1", { 2.4, 3.3, 0.1 }, { 0.2, 4.15, 0.35 }, 1.1, 0.3, "sirip")
+	fin("ruas2", { -0.2, 3.6, 0.35 }, { -2.2, 3.7, 0.2 }, 0.95, 0.26, "sirip")
+	fin("ruas2", { -0.9, 3, 0.25 }, { -2.6, 2.6, 0 }, 0.75, 0.24, "sirip")
+	-- kepala lebar menyeringai
+	b.add("kepala", "bola", { 2.7, 1.9, 2.5 }, { 2.9, 2.35, 0 }, "belut")
+	b.add("kepala", "bola", { 1.9, 0.95, 2.1 }, { 3.85, 2.1, 0 }, "belut")
+	b.add("kepala", "bola", { 2.3, 0.8, 1.9 }, { 3.2, 1.65, 0 }, "mulut")
+	b.add("rahang", "bola", { 2.9, 0.75, 2.05 }, { 3.35, 0.95, 0 }, "perutBelut", nil, { 0, 0, -0.16 })
+	b.add("rahang", "bola", { 1.9, 0.4, 1.3 }, { 3.4, 1.3, 0 }, "mulut", nil, { 0, 0, -0.16 })
+	for _, s in { -1, 1 } do
+		b.add("kepala", "bola", { 0.95, 0.95, 0.75 }, { 3.5, 2.75, 0.82 * s }, "mataKuning")
+		b.add("kepala", "bola", { 0.3, 0.42, 0.3 }, { 3.9, 2.74, 0.95 * s }, "hitam", nil, { 0, -0.5 * s, 0 })
+		b.add("kepala", "bola", { 0.12, 0.14, 0.12 }, { 4.04, 2.86, 0.92 * s }, "putih", "neon")
+		b.limb("kepala", { 4.2, 2.7, 0.35 * s }, { 3, 3.5, 1.2 * s }, 0.62, "belut")
+		for i, t in { { 4.6, 0.32 }, { 4.35, 0.68 }, { 3.85, 0.92 }, { 3.3, 1 } } do
+			b.add("kepala", "bola", { 0.26, 0.56 - i * 0.03, 0.26 }, { t[1], 1.6, t[2] * s }, "gigi")
+		end
+		for _, t in { { 4.45, 0.38 }, { 3.95, 0.72 }, { 3.35, 0.86 } } do
+			b.add("rahang", "bola", { 0.24, 0.46, 0.24 }, { t[1], 1.28, t[2] * s }, "gigi")
+		end
+		local j = if s < 0 then "sirip1" else "sirip2"
+		b.joint(j, "kepala", 2.2, 1.7, 1 * s)
+		for k = -1, 1 do
+			b.limb(j, { 2.3, 1.7, 0.95 * s }, { 1.35 + k * 0.35, 1.75 + k * 0.62, 2.5 * s }, 0.8, "sirip", nil, nil, 0.2)
+		end
+		b.limb(j, { 2.4, 1.7, 0.9 * s }, { 1.7, 1.75, 1.7 * s }, 0.9, "belut", nil, nil, 0.34)
+	end
+	b.rig.yaw = PI + 0.25
+	b.rig.height = 6.9
+	return b.rig
+end
+
+---------------------------------------------------------------- gurita kelam (bos)
+Rigs.LENGAN = { 0.32, -0.32, 0.98, -0.98, 1.75, -1.75, 2.62, -2.62 } -- arah tentakel; nomor 3 dan 4 terangkat
+local function gurita(): Rig
+	local b = builder()
+	b.joint("badan", nil, 0, 2.8, 0, true, true)
+	b.joint("kepala", "badan", 0.2, 4, 0, true, true)
+	b.joint("alis", "kepala", 2, 6, 0)
+	-- kepala besar condong ke belakang
+	b.add("kepala", "bola", { 5.8, 5, 5 }, { -1.5, 7.6, 0 }, "gurita", nil, { 0, 0, -0.35 })
+	b.add("kepala", "bola", { 4.4, 4.4, 4.3 }, { 0.25, 5.5, 0 }, "gurita")
+	b.add("badan", "bola", { 4.6, 3.2, 4.6 }, { 0, 3.3, 0 }, "gurita")
+	for _, p in { { -3.4, 8.6, 1.2 }, { -3.9, 7.4, -0.9 }, { -2.6, 9.4, -1 }, { -2.4, 6.4, 2.1 }, { -2.9, 6.6, -2 }, { -0.6, 9.4, 0.9 } } do
+		b.add("kepala", "bola", { 0.8, 0.8, 0.8 }, p, "gurita")
+	end
+	b.limb("kepala", { 1.2, 8, -0.2 }, { 0.2, 9.35, -1.1 }, 0.3, "luka", nil, nil, 0.2)
+	b.limb("kepala", { 0.95, 8.55, -0.95 }, { 0.75, 8.6, -0.25 }, 0.22, "luka", nil, nil, 0.16)
+	for _, s in { -1, 1 } do
+		b.add("kepala", "bola", { 1.3, 1.3, 1.45 }, { 1.85, 5.85, 0.95 * s }, "mataKuning")
+		b.add("kepala", "bola", { 0.24, 0.48, 0.44 }, { 2.46, 5.8, 0.78 * s }, "hitam")
+		b.add("kepala", "bola", { 0.1, 0.16, 0.16 }, { 2.57, 5.95, 0.66 * s }, "putih", "neon")
+		b.limb("alis", { 2.7, 6.1, 0.12 * s }, { 1.85, 7.05, 1.4 * s }, 1.05, "gurita")
+		b.limb("alis", { 2.05, 6.95, 1.2 * s }, { 1.2, 6.5, 2.1 * s }, 0.85, "gurita")
+		b.limb("kepala", { 2.35, 5.15, 0.55 * s }, { 1.75, 5.2, 1.6 * s }, 0.55, "gurita")
+		-- bibir cemberut
+		b.limb("kepala", { 2.55, 4.85, 0 }, { 2.45, 4.5, 0.8 * s }, 0.5, "guritaMuda")
+		b.limb("kepala", { 2.48, 4.6, 0.7 * s }, { 2.2, 3.75, 1.05 * s }, 0.48, "guritaMuda")
+		b.limb("kepala", { 2.25, 3.8, 1 * s }, { 2.4, 4, 0 }, 0.42, "guritaMuda")
+	end
+	b.add("kepala", "bola", { 0.6, 0.75, 1.4 }, { 2.2, 4.28, 0 }, "hitam")
+	-- tali kapal melilit kepala
+	local function ring(count: number, at: (number) -> Vec)
+		for i = 0, count - 1 do
+			b.limb("kepala", at(i / count * PI * 2), at((i + 1.15) / count * PI * 2), 0.42, "tali", "tabung")
+		end
+	end
+	ring(16, function(a)
+		return { -0.55 + math.cos(a) * 0.95, 7.75 + math.cos(a) * 1.9 * 0.96, math.sin(a) * 2.45 }
+	end)
+	b.add("kepala", "bola", { 0.95, 1, 0.8 }, { -0.75, 7.4, -2.5 }, "tali")
+	b.limb("kepala", { -0.8, 7.3, -2.6 }, { -0.35, 5.95, -2.65 }, 0.38, "tali", "tabung")
+	b.limb("kepala", { -0.9, 7.3, -2.55 }, { -1.5, 6.2, -2.6 }, 0.38, "tali", "tabung")
+	b.limb("kepala", { 0.3, 9.6, -0.6 }, { 0.75, 7.6, -1.9 }, 0.95, "lumut", nil, nil, 0.3)
+	b.limb("kepala", { -0.2, 9.5, 1 }, { -0.1, 7.3, 2.3 }, 0.85, "kelpMuda", nil, nil, 0.3)
+	for i, p in { { -1.7, 10.1, 0.3 }, { -2.2, 10.05, -0.2 }, { 0.9, 8.4, 1.1 }, { 0.55, 8.8, 1.35 }, { 0.4, 6.9, -2.05 }, { 0, 7.15, -2.2 } } do
+		b.drum("kepala", 0.55, 0.85 - (i % 2) * 0.25, p, "teritip").rot = { p[3] * 0.4, 0, PI / 2 - (p[1] + 1) * 0.35 }
+	end
+	-- delapan tentakel dengan ujung menggulung dan penghisap
+	local low: { Vec } = { { 1.1, 2.9, 0, 1.9 }, { 2.2, 2.35, 0, 1.75 }, { 3, 1.35, 0, 1.55 }, { 3.7, 0.65, 0, 1.25 }, { 4.5, 0.62, 0, 0.95 }, { 4.95, 1.15, 0, 0.72 }, { 4.65, 1.65, 0, 0.52 }, { 4.2, 1.4, 0, 0.36 } }
+	local high: { Vec } = { { 1.1, 3.1, 0, 1.9 }, { 2.4, 3, 0, 1.75 }, { 3.5, 3.6, 0, 1.55 }, { 4.1, 4.8, 0, 1.3 }, { 3.95, 6.05, 0, 1.02 }, { 3.2, 6.75, 0, 0.78 }, { 2.55, 6.4, 0, 0.55 }, { 2.75, 5.85, 0, 0.36 } }
+	for i, a in Rigs.LENGAN do
+		local raised = i == 3 or i == 4
+		local path = if raised then high else low
+		local c, s = math.cos(a), math.sin(a)
+		local t, tip = "tentakel" .. i, "ujung" .. i
+		local mid = along(path, 2.6)
+		b.joint(t, "badan", c * 1.1, path[1][2], s * 1.1)
+		b.joint(tip, t, c * mid[1], mid[2], s * mid[1])
+		for n = 0, 12 do
+			local u = n / 12 * 7
+			local p = along(path, u)
+			b.add(if u < 2.6 then t else tip, "bola", { p[4], p[4], p[4] }, { c * p[1], p[2], s * p[1] }, "gurita")
+		end
+		for n = 1, if raised then 7 else 4 do
+			local u = if raised then 0.7 + n * 0.78 else 1.9 + n * 0.95
+			local p, q = along(path, u), along(path, u + 0.05)
+			local tr, ty = q[1] - p[1], q[2] - p[2]
+			local l = math.sqrt(tr * tr + ty * ty)
+			tr, ty = tr / l, ty / l
+			-- menghadap sisi dalam gulungan sekaligus ke depan, supaya terlihat pemain; dibuat tegak lurus terhadap tentakel
+			local front = if raised then 1.1 else 0.75
+			local nx, ny, nz = -ty * c + front, tr, -ty * s
+			local dot = nx * tr * c + ny * ty + nz * tr * s
+			nx, ny, nz = nx - dot * tr * c, ny - dot * ty, nz - dot * tr * s
+			local m = math.sqrt(nx * nx + ny * ny + nz * nz)
+			nx, ny, nz = nx / m, ny / m, nz / m
+			local r, d = p[4] * 0.47, p[4] * 0.64
+			local at = { c * p[1] + nx * r, p[2] + ny * r, s * p[1] + nz * r }
+			local j = if u < 2.6 then t else tip
+			b.add(j, "tabung", { d * 0.5, d, d }, at, "penghisap", nil, { 0, math.atan2(-nz, nx), math.asin(math.clamp(ny, -1, 1)) })
+		end
+		if i % 2 == 1 or raised then
+			local p = along(path, 1.7)
+			b.drum(t, 0.5, 0.62, { c * p[1], p[2] + p[4] * 0.5, s * p[1] }, "teritip")
+			b.drum(t, 0.42, 0.45, { c * (p[1] + 0.5), p[2] + p[4] * 0.36, s * (p[1] + 0.5) }, "teritip")
+		end
+	end
+	b.rig.yaw = PI + 0.4
+	b.rig.height = 11.4
+	return b.rig
+end
+
+---------------------------------------------------------------- kerang pelahap (menelan satu musuh, lalu mengunyah)
+local function kerang(): Rig
+	local b = builder()
+	b.joint("alas", nil, 0, 0, 0)
+	b.joint("bawah", nil, -2, 1.7, 0)
+	b.joint("mantel", "bawah", -0.6, 2.6, 0)
+	b.joint("lidah", "bawah", -0.8, 1.9, 0)
+	b.joint("atas", "bawah", -2, 1.9, 0)
+	for i = 0, 8 do
+		local a = i / 9 * PI * 2
+		b.add("alas", "bola", { 1.5 + (i % 3) * 0.2, 0.95 + (i % 2) * 0.2, 1.4 }, { math.cos(a) * 2.1 - 0.2, 0.35, math.sin(a) * 2.3 }, if i % 2 == 0 then "kerikil" else "batuTua", nil, { 0, a * 2, 0 })
+	end
+	b.add("alas", "bola", { 3.8, 1.2, 4 }, { -0.2, 0.45, 0 }, "batuTua")
+	for i = 0, 4 do
+		local a = i * PI * 2 / 5 + PI / 2
+		b.limb("alas", { 2.35, 0.85, 1.05 }, { 2.5 - math.sin(a) * 0.3, 0.85 + math.sin(a) * 0.68, 1.05 + math.cos(a) * 0.68 }, 0.4, "oranye")
+	end
+	-- dua belah cangkang berusuk; tiap rusuk memanjang dari engsel di belakang ke bibir di depan
+	for i = -3, 3 do
+		local f, k = i * 0.42, math.abs(i)
+		local c, s = math.cos(f), math.sin(f)
+		local up: { Vec } = { { 0, 1.9, 0.9 }, { 0.5, 3.4, 1.15 }, { 1.5, 4.7 - k * 0.12, 1.35 }, { 2.9, 5.1 - k * 0.28, 1.35 }, { 4.2, 4.65 - k * 0.32, 1.15 } }
+		local down: { Vec } = { { 0, 1.7, 0.9 }, { 1.2, 1.05, 1.15 }, { 2.7, 1.05, 1.25 }, { 4, 1.75, 0.95 } }
+		for n = 0, 6 do
+			local p = along(up, n / 6 * 4)
+			b.add("atas", "bola", { p[3] * 1.25, p[3] * 0.72, 0.75 + p[1] * 0.4 }, { -2.1 + c * p[1] * 0.95, p[2], s * p[1] * 0.88 }, "kulitKerang", nil, { 0, -f, 0 })
+		end
+		for n = 0, 4 do
+			local p = along(down, n / 4 * 3)
+			b.add("bawah", "bola", { p[3] * 1.3, p[3] * 0.72, 0.75 + p[1] * 0.4 }, { -2.1 + c * p[1], p[2], s * p[1] * 0.88 }, "kulitKerang", nil, { 0, -f, 0 })
+		end
+	end
+	b.add("atas", "bola", { 1.6, 2.8, 3.3 }, { -1.85, 2.9, 0 }, "kulitKerang")
+	-- isi: mantel toska berkerut, lidah, dan mutiara
+	b.add("bawah", "bola", { 3.2, 1.5, 4 }, { -0.4, 1.9, 0 }, "mulutTua")
+	b.add("mantel", "bola", { 1.7, 1.7, 3.2 }, { -0.7, 3.05, 0 }, "mantel")
+	for _, s in { -1, 1 } do
+		b.limb("mantel", { 0.1, 2.75, 0 }, { -0.1, 2.85, 1.5 * s }, 0.7, "mantel")
+		b.limb("mantel", { -0.1, 2.85, 1.3 * s }, { -0.8, 2.5, 2.3 * s }, 0.6, "mantel")
+		b.limb("mantel", { 0.5, 3.5, 0.1 * s }, { -0.05, 4.1, 1.35 * s }, 0.62, "mantel")
+		b.add("mantel", "bola", { 0.9, 0.95, 1.05 }, { 0.12, 3.35, 0.68 * s }, "putih")
+		b.add("mantel", "bola", { 0.3, 0.56, 0.54 }, { 0.5, 3.3, 0.56 * s }, "mata", "neon")
+		b.add("mantel", "bola", { 0.24, 0.36, 0.34 }, { 0.6, 3.3, 0.54 * s }, "hitam")
+		b.add("mantel", "bola", { 0.1, 0.13, 0.13 }, { 0.71, 3.42, 0.46 * s }, "putih", "neon")
+	end
+	b.add("lidah", "bola", { 3, 0.75, 2 }, { 0.5, 2.2, 0 }, "lidah", nil, { 0, 0, -0.1 })
+	b.add("lidah", "bola", { 1.2, 0.6, 1.5 }, { 1.6, 2.05, 0 }, "lidah")
+	b.add("lidah", "bola", { 1.15, 1.15, 1.15 }, { 1, 2.95, 0 }, "mutiara")
+	for i, p in { { -1.4, 5.15, 1 }, { -0.95, 5.35, 0.55 }, { -1.65, 5.05, 0.4 }, { -0.6, 4.9, -1.9 }, { 0.4, 5.55, -0.9 } } do
+		b.drum("atas", 0.5, 0.8 - (i % 3) * 0.14, p, "teritip").rot = { p[3] * 0.25, 0, PI / 2 + 0.2 }
+	end
+	b.limb("atas", { -0.9, 5.5, -0.2 }, { 0.6, 5.7, -0.5 }, 0.85, "kelpMuda", nil, nil, 0.22)
+	b.limb("atas", { -0.8, 5.05, 1.3 }, { 0.3, 5, 2.4 }, 0.75, "lumut", nil, nil, 0.22)
+	b.limb("bawah", { 1.9, 1.9, -0.9 }, { 2.3, 0.6, -1.1 }, 0.6, "kelpMuda", nil, nil, 0.2)
+	b.rig.yaw = -PI / 5
+	b.rig.height = 7
+	return b.rig
+end
+
+---------------------------------------------------------------- kuda laut kembar (menembak dua kali)
+local function kudaLaut(): Rig
+	local b = builder()
+	b.joint("alas", nil, 0, 0, 0)
+	b.add("alas", "bola", { 4.8, 1.5, 5 }, { 0, 0.4, 0 }, "batu")
+	for i = 0, 7 do
+		local a = i / 8 * PI * 2
+		b.add("alas", "bola", { 1.6, 1.1 + (i % 2) * 0.2, 1.6 }, { math.cos(a) * 1.9, 0.4, math.sin(a) * 2 }, if i % 2 == 0 then "batuMuda" else "batuTua", nil, { 0, a, 0 })
+	end
+	-- tambatan kapal kuningan
+	b.drum("alas", 0.3, 2.9, { 0, 1.15, 0 }, "kuningan", "logam")
+	b.drum("alas", 1.5, 1.2, { 0, 1.9, 0 }, "kuningan", "logam")
+	b.drum("alas", 0.4, 1.7, { 0, 2.6, 0 }, "kuningan", "logam")
+	b.limb("alas", { 0, 2.45, -2.5 }, { 0, 2.45, 2.5 }, 0.6, "kuningan", "tabung", "logam")
+	for _, s in { -1, 1 } do
+		b.add("alas", "bola", { 0.95, 0.95, 1.3 }, { 0, 2.45, 2.7 * s }, "kuningan", "logam")
+		b.add("alas", "bola", { 0.4, 0.34, 0.4 }, { 1.05, 1.35, 0.7 * s }, "emas", "logam")
+	end
+	b.limb("alas", { -0.8, 0.9, -2 }, { -0.9, 2.1, -2.3 }, 0.45, "karangMerah")
+	b.limb("alas", { -0.8, 1.3, -2.1 }, { -0.3, 1.9, -2.5 }, 0.36, "karangMerah")
+	b.limb("alas", { -1, 0.9, 1.9 }, { -1.1, 1.9, 2.2 }, 0.5, "karangUngu")
+	b.limb("alas", { 1.7, 0.9, -1.4 }, { 1.8, 1.05, -1.2 }, 1, "lumut")
+	for i = 0, 4 do
+		local a = i * PI * 2 / 5 + PI / 2
+		b.limb("alas", { 2.35, 0.75, 0.2 }, { 2.4 - math.sin(a) * 0.2, 0.75 + math.sin(a) * 0.55, 0.2 + math.cos(a) * 0.55 }, 0.34, "oranye")
+	end
+	for n, s in { 1, -1 } do -- 1 = jingga di sisi kamera, 2 = toska
+		local skin, fin = if n == 1 then "kudaJingga" else "kudaToska", if n == 1 then "siripJingga" else "siripToska"
+		local z, up = 1.3 * s, if n == 1 then 0 else 0.45
+		local body, head = "badan" .. n, "kepala" .. n
+		b.joint(body, nil, 0, 2.7, z)
+		b.joint(head, body, 0, 5.1 + up, z)
+		local spine: { Vec } = { { -0.35, 2.75, 1.05 }, { 0.2, 3.45 + up * 0.3, 1.35 }, { 0.3, 4.3 + up * 0.6, 1.3 }, { -0.05, 5.2 + up, 1.05 } }
+		for i = 0, 6 do
+			local p = along(spine, i / 6 * 3)
+			b.add(body, "bola", { p[3], p[3], p[3] * 0.9 }, { p[1], p[2], z }, skin)
+		end
+		local tail: { Vec } = { { -0.35, 2.75, 1 }, { -0.8, 2.15, 0.9 }, { -0.35, 1.6, 0.8 }, { 0.4, 1.65, 0.7 }, { 0.75, 2.2, 0.55 }, { 0.6, 2.6, 0.35 } }
+		for i = 1, 9 do
+			local p = along(tail, i / 9 * 5)
+			b.add(body, "bola", { p[3], p[3], p[3] }, { p[1], p[2], z + (i - 4) * 0.05 * s }, skin)
+		end
+		for k = 0, 1 do -- sirip samping
+			b.limb(body, { -0.2, 4.4 + up * 0.7, z + 0.45 * s }, { -1.2 + k * 0.35, 4.9 + up * 0.7 - k * 0.75, z + 1.05 * s }, 0.75, fin, nil, nil, 0.2)
+		end
+		local y = 6.05 + up
+		b.add(head, "bola", { 2, 1.85, 1.75 }, { 0.15, y, z }, skin)
+		b.limb(head, { 0.7, y - 0.25, z }, { 1.9, y - 0.35, z }, 0.85, skin)
+		b.limb(head, { 1.75, y - 0.35, z }, { 2.5, y - 0.38, z }, 0.72, "perunggu", "tabung", "logam")
+		b.limb(head, { 1.7, y - 0.35, z }, { 1.88, y - 0.35, z }, 0.88, "emas", "tabung", "logam")
+		b.limb(head, { 2.4, y - 0.38, z }, { 2.64, y - 0.38, z }, 0.98, "emas", "tabung", "logam")
+		b.limb(head, { 2.62, y - 0.38, z }, { 2.7, y - 0.38, z }, 0.66, "hitam", "tabung")
+		for _, e in { -1, 1 } do
+			b.add(head, "bola", { 0.8, 0.86, 0.5 }, { 0.72, y + 0.2, z + 0.66 * e }, "putih", nil, { 0, 0.35 * e, 0 })
+			b.add(head, "bola", { 0.42, 0.5, 0.24 }, { 0.92, y + 0.18, z + 0.82 * e }, "mata", "neon", { 0, 0.35 * e, 0 })
+			b.add(head, "bola", { 0.28, 0.34, 0.2 }, { 0.98, y + 0.18, z + 0.88 * e }, "hitam", nil, { 0, 0.35 * e, 0 })
+			b.limb(head, { 1.3, y + 0.42, z + 0.5 * e }, { 0.4, y + 0.85, z + 0.78 * e }, 0.36, skin)
+			b.limb(head, { -0.1, y - 0.1, z + 0.7 * e }, { -0.8, y + 0.2, z + 1.25 * e }, 0.8, fin, nil, nil, 0.2)
+		end
+		for k = 0, 3 do -- jambul
+			local a = 1.45 + k * 0.52
+			b.add(head, "bola", { 1.5 - k * 0.1, 0.72, 0.26 }, { 0.05 + math.cos(a) * 1.3, y + math.sin(a) * 1.25, z }, fin, nil, { 0, 0, a + 0.35 })
+		end
+		if n == 1 then -- kacamata penyelam
+			b.drum(head, 0.3, 1.98, { 0.1, y + 0.62, z }, "perunggu").rot = { 0, 0, PI / 2 - 0.3 }
+			for _, e in { -1, 1 } do
+				b.limb(head, { 0.65, y + 0.92, z + 0.42 * e }, { 1, y + 1.02, z + 0.44 * e }, 0.7, "emas", "tabung", "logam")
+				b.limb(head, { 0.95, y + 1, z + 0.44 * e }, { 1.06, y + 1.03, z + 0.44 * e }, 0.5, "lensa", "tabung")
+			end
+		else -- topi pelaut
+			b.drum(head, 0.32, 1.95, { 0.15, y + 0.68, z }, "perunggu").rot = { 0, 0, PI / 2 - 0.25 }
+			b.add(head, "bola", { 1.9, 1.15, 1.85 }, { 0.15, y + 1.05, z }, "jasTua", nil, { 0, 0, -0.2 })
+			b.add(head, "bola", { 0.2, 0.55, 0.16 }, { 1.05, y + 1.05, z }, "emas", "logam")
+			b.add(head, "bola", { 0.2, 0.16, 0.6 }, { 1.08, y + 0.92, z }, "emas", "logam")
+		end
+	end
+	b.rig.muzzle = { 2.8, 5.7, 1.3 }
+	b.rig.yaw = -0.3
+	b.rig.height = 8.8
+	return b.rig
+end
+
+---------------------------------------------------------------- cumi beku (tembakannya memperlambat)
+local function cumi(): Rig
+	local b = builder()
+	b.joint("alas", nil, 0, 0, 0)
+	b.joint("kepala", nil, 0, 2.8, 0, true, true)
+	b.joint("kelopak", "kepala", 1.4, 4.7, 0)
+	b.joint("tudung", "kepala", 0, 4.9, 0)
+	b.joint("moncong", "kepala", 1.3, 3.75, 0, true)
+	for i = 0, 8 do
+		local a = i / 9 * PI * 2
+		b.add("alas", "kotak", { 1.6, 0.95, 1.75 }, { math.cos(a) * 1.75, 0.45, math.sin(a) * 1.75 }, "es", nil, { 0, -a, 0.04 })
+	end
+	b.add("alas", "bola", { 4.8, 0.7, 4.8 }, { 0, 0.95, 0 }, "salju")
+	local function crystal(j: string, x: number, y: number, z: number, h: number, tx: number, tz: number)
+		b.add(j, "bola", { h * 0.42, h * 1.2, h * 0.42 }, { x, y, z }, "kristal", nil, { tx, 0.7, tz })
+	end
+	crystal("alas", 2, 1.35, -1.1, 0.9, -0.2, -0.3); crystal("alas", 1.75, 1.25, -1.45, 0.65, -0.5, 0.1)
+	crystal("alas", 1.2, 1.3, 1.95, 0.8, 0.4, 0); crystal("alas", -1.9, 1.3, 1.1, 0.9, 0.2, 0.4)
+	-- kepala mengantuk
+	b.add("kepala", "bola", { 3.4, 2.8, 3.4 }, { 0, 4.05, 0 }, "cumi")
+	b.limb("moncong", { 1.3, 3.75, 0 }, { 2.35, 3.7, 0 }, 0.95, "cumi", "tabung")
+	b.limb("moncong", { 2.25, 3.7, 0 }, { 2.55, 3.7, 0 }, 1.25, "cumi", "tabung")
+	b.limb("moncong", { 2.6, 3.7, 0 }, { 2.72, 3.7, 0 }, 0.74, "hitam", "tabung")
+	for _, s in { -1, 1 } do
+		b.add("kepala", "bola", { 0.8, 0.95, 1.1 }, { 1.38, 4.4, 0.78 * s }, "putih")
+		b.add("kepala", "bola", { 0.26, 0.5, 0.5 }, { 1.72, 4.32, 0.74 * s }, "mata", "neon")
+		b.add("kepala", "bola", { 0.22, 0.32, 0.32 }, { 1.79, 4.32, 0.74 * s }, "hitam")
+		b.add("kelopak", "bola", { 1.05, 0.8, 1.35 }, { 1.42, 4.82, 0.8 * s }, "cumi")
+	end
+	-- tudung membeku yang meruncing ke belakang
+	b.add("tudung", "bola", { 4.3, 1.6, 4.4 }, { -0.35, 5.25, 0 }, "tudung", nil, { 0, 0, -0.16 })
+	local cone: { Vec } = { { -0.4, 5.6, 3.4 }, { -0.9, 6.5, 2.6 }, { -1.6, 7.3, 1.7 }, { -2.3, 8, 0.9 }, { -2.8, 8.5, 0.35 } }
+	for i = 0, 8 do
+		local p = along(cone, i / 8 * 4)
+		b.add("tudung", "bola", { p[3], p[3], p[3] }, { p[1], p[2], 0 }, "tudung")
+	end
+	for i = 0, 8 do -- es menggantung di tepi
+		local a = i / 9 * PI * 2 + 0.2
+		b.limb("tudung", { -0.35 + math.cos(a) * 2, 5.05 + math.cos(a) * 0.3, math.sin(a) * 2.05 }, { -0.35 + math.cos(a) * 2.1, 4.2 + (i % 3) * 0.22 + math.cos(a) * 0.3, math.sin(a) * 2.12 }, 0.36, "kristal")
+	end
+	crystal("tudung", 0.75, 6.75, 0.1, 1.7, 0.05, -0.35); crystal("tudung", 0.55, 6.6, -0.6, 1.25, -0.45, -0.2)
+	crystal("tudung", 0.6, 6.55, 0.75, 1.15, 0.5, -0.25); crystal("tudung", 1.05, 6.35, 0, 0.9, 0, -0.9)
+	crystal("tudung", -0.5, 5.7, 2.15, 1.1, 0.9, 0); crystal("tudung", -0.5, 5.7, -2.15, 1.1, -0.9, 0)
+	-- syal rajut dengan bros salju
+	b.drum("kepala", 0.85, 3.3, { 0, 2.85, 0 }, "syal")
+	b.drum("kepala", 0.5, 3.55, { 0, 2.95, 0 }, "syal")
+	b.add("kepala", "kotak", { 0.35, 1.5, 1.05 }, { 1.85, 2, 0.95 }, "syal", nil, { 0.2, -0.45, 0.25 })
+	for i = 0, 2 do
+		local a = i * PI / 3
+		b.limb("kepala", { 1.85, 2.9 + math.sin(a) * 0.52, 0.8 + math.cos(a) * 0.52 }, { 1.85, 2.9 - math.sin(a) * 0.52, 0.8 - math.cos(a) * 0.52 }, 0.17, "kristal", "tabung")
+	end
+	for i = 1, 7 do
+		local a = (i - 1) / 7 * PI * 2 + 0.45
+		local c, s = math.cos(a), math.sin(a)
+		local j = "tentakel" .. i
+		b.joint(j, nil, c * 0.8, 2.3, s * 0.8)
+		local path: { Vec } = { { 0.6, 2.35, 1.25 }, { 1.45, 2.2, 1.2 }, { 2.15, 1.65, 1.1 }, { 2.3, 1.25, 0.9 } }
+		for n = 0, 4 do
+			local p = along(path, n / 4 * 3)
+			b.add(j, "bola", { p[3], p[3], p[3] }, { c * p[1], p[2], s * p[1] }, "cumi")
+		end
+		b.add(j, "tabung", { 0.3, 0.55, 0.55 }, { c * 2.7 + s * 0.15, 1.45, s * 2.7 - c * 0.15 }, "penghisap", nil, { 0, -a, 0 })
+	end
+	b.rig.muzzle = { 2.7, 4.7, 0 }
+	b.rig.yaw = -PI / 5
+	b.rig.height = 9
+	return b.rig
+end
+
 Rigs.LIST = {
+	Kerang = kerang(), KudaLaut = kudaLaut(), Cumi = cumi(),
+	Kepiting = karat(), Belut = belut(), Gurita = gurita(),
 	Hantu = hantu(), Setrum = setrum(),
 	Tungku = lentera(), Meriam = kepiting(), Ubur = monster(),
 	Landak = landak(), Jangkar = batu(), KembangApi = buntal(), Terompet = terompet(),

@@ -496,7 +496,7 @@ end)
 ---------------------------------------------------------------- objek bergerak
 type Bar = { gui: BillboardGui, fill: Frame }
 -- puppet + anim hanya ada pada karakter beranimasi (Rigs.luau)
-type UnitView = { model: Model, level: number, bar: Bar, base: CFrame, cell: number, hp: number, puppet: any, anim: any }
+type UnitView = { kind: string, model: Model, level: number, bar: Bar, base: CFrame, cell: number, hp: number, puppet: any, anim: any }
 type EnemyView = { model: Model, bar: Bar, pos: Vector3, goal: Vector3, seed: number, hp: number, flinch: number, puppet: any, anim: any }
 local unitAt: { [number]: UnitView } = {} -- kunci: jalur * 100 + petak
 -- karakter yang sedang memainkan gerakan terakhirnya
@@ -561,6 +561,7 @@ local function syncUnits(list: { any }, popped: { [number]: boolean })
 			model:SetAttribute("Col", col)
 			local puppet = Views.puppet(model)
 			view = {
+				kind = kind,
 				model = model, level = level, bar = healthBar(model, 7, Color3.fromRGB(122, 206, 140)),
 				base = base, cell = lane * 100 + col, hp = hp, puppet = puppet,
 				anim = puppet and Anim.new(kind, if upgraded then "aksi" else "muncul"),
@@ -885,22 +886,26 @@ local function crumble(pos: Vector3)
 	shake = math.max(shake, 0.25)
 end
 
-type Shot = { part: Part, from: Vector3, goal: Vector3, age: number, time: number, far: number }
+type Shot = { part: Part, from: Vector3, goal: Vector3, age: number, time: number, far: number, ice: boolean }
 local shots: { Shot } = {}
-local function shoot(from: Vector3, goal: Vector3)
+local ICE = Color3.fromRGB(196, 232, 255)
+local function shoot(from: Vector3, goal: Vector3, ice: boolean?)
 	local far = (goal - from).Magnitude
 	local p = orb(from, 1.15, Color3.fromRGB(58, 54, 56)) -- peluru besi berekor asap tipis
-	p.Material = Enum.Material.Metal
+	p.Material = if ice then Enum.Material.Neon else Enum.Material.Metal
+	if ice then
+		p.Color = ICE
+	end
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Texture = PARTICLES .. "smoke_main.dds"
-	smoke.Color = ColorSequence.new(POWDER)
+	smoke.Color = ColorSequence.new(if ice then ICE else POWDER)
 	smoke.Rate = 45
 	smoke.Lifetime = NumberRange.new(0.35, 0.65)
 	smoke.Speed = NumberRange.new(0, 1)
 	smoke.Size = sizes(0.6, 1.7)
 	smoke.Transparency = fades(0.65, 0.1)
 	smoke.Parent = p
-	table.insert(shots, { part = p, from = from, goal = goal, age = 0, time = Efek.flight(far), far = far })
+	table.insert(shots, { part = p, from = from, goal = goal, age = 0, time = Efek.flight(far), far = far, ice = ice == true })
 end
 
 -- gelombang suara terompet yang menyapu satu jalur
@@ -982,7 +987,11 @@ local function stepEffects(dt: number)
 		local pos = s.from:Lerp(s.goal, k) + Vector3.new(0, Efek.arc(k, s.far), 0)
 		s.part.Position = pos
 		if k >= 1 then
-			impact(s.goal)
+			if s.ice then
+				sparks("beku", s.goal)
+			else
+				impact(s.goal)
+			end
 			s.part:Destroy()
 			table.remove(shots, i)
 		end
@@ -1130,18 +1139,32 @@ end
 
 local function playEvent(e: any)
 	local pos = if e.lane then Views.at(e.lane, e.x) + Vector3.new(0, 2.4, 0) else Vector3.zero
-	if e.t == "tembak" then
+	if e.t == "tembak" or e.t == "beku" then
 		local goal = Views.at(e.lane, e.to) + Vector3.new(-2.7, 3, 0) -- bagian depan badan musuh
 		local shooter = unitAt[e.lane * 100 + e.x]
 		local start = pos + Vector3.new(3, 0, 0)
 		if shooter and shooter.anim then
-			Anim.play(shooter.anim, "aksi")
-			local m = Rigs.LIST.Meriam.muzzle
+			local m = Rigs.LIST[shooter.kind].muzzle
 			start = shooter.base.Position + Vector3.new(m[1], m[2], m[3])
+			if e.n == 2 then -- kembaran Kuda Laut yang toska
+				start += Vector3.new(0, 0.45, -2.6)
+			else
+				Anim.play(shooter.anim, "aksi")
+			end
 		end
 		goal = Vector3.new(math.max(goal.X, start.X + 1), goal.Y, goal.Z)
-		muzzle(start)
-		shoot(start, goal)
+		if e.t == "beku" then
+			shoot(start, goal, true)
+		else
+			muzzle(start)
+			shoot(start, goal)
+		end
+	elseif e.t == "lahap" then
+		local clam = unitAt[e.lane * 100 + e.x]
+		if clam and clam.anim then
+			Anim.play(clam.anim, "aksi")
+		end
+		sparks("hancur", Views.at(e.lane, e.to) + Vector3.new(0, 3, 0))
 	elseif e.t == "sambar" then
 		local jelly = unitAt[e.lane * 100 + e.x]
 		local start = pos + Vector3.new(2, 2, 0)

@@ -102,7 +102,9 @@ function prep(k, CH, mutu) {
     ...CH.filter((m) => m.id.startsWith(k + "_")).map((m) => {
       const q = new T.InstancedMesh(m.geo, HQ.matOf(m), mutu == "detail" ? 6 : 160);
       q.frustumCulled = false;
-      q.castShadow = q.receiveShadow = true;
+      q.receiveShadow = true;
+      // teritip, daun, tali, penghisap, dan bagian mungil lain menempel di badan, jadi bayangannya sudah diwakili badannya
+      q.castShadow = ![5, 8, 14].includes(m.y) && Math.max(...m.sz) > 1 && !(k == "Gurita" && m.c[0] > 200);
       q.count = 0;
       S.add(q);
       pools["M" + mutu + m.id] = q;
@@ -885,9 +887,9 @@ export function sparks(n, p, wait = 0) {
   for (const g of l[(Math.random() * l.length) | 0])
     if (live.length < 900) live.push({ g, p: p.clone(), t: 0, c: g.C || (g.C = RGB(g.color)) });
 }
-export function shoot(a, b) {
+export function shoot(a, b, es = false) {
   const far = a.distanceTo(b);
-  shots.push({ a: a.clone(), b: b.clone(), far, t: 0, d: Math.min(0.55, Math.max(0.08, far / 95)), tr: 0 });
+  shots.push({ a: a.clone(), b: b.clone(), far, t: 0, d: Math.min(0.55, Math.max(0.08, far / (es ? 60 : 95))), tr: 0, es });
 }
 function put(m, p, s, c, al, flat) {
   if (m.count >= FXN) return;
@@ -987,6 +989,14 @@ function peluru(p) {
   q.setMatrixAt(q.count, tmp.makeScale(1.15, 1.15, 1.15).setPosition(p));
   q.setColorAt(q.count++, BESI);
 }
+const ES = RGB([196, 232, 255]).multiplyScalar(1.15);
+function bolaEs(p) {
+  const q = pool("bola", "neon");
+  if (q.count >= q.instanceMatrix.count) return;
+  q.setMatrixAt(q.count, tmp.makeScale(1.05, 1.05, 1.05).setPosition(p));
+  q.setColorAt(q.count++, ES);
+}
+export const embusBeku = (p) => boom.beku(p, 5, 0.9);
 export function stepFx(dt) {
   boom.langkah(dt);
   langkahKerikil(dt);
@@ -1013,11 +1023,12 @@ export function stepFx(dt) {
         o = s.a.clone().lerp(s.b, u);
       o.y += 4 * u * (1 - u) * Math.min(s.far * 0.05, 2.2);
       s.tr += mutu > 1 ? 3 : 1.5;
-      boom.ekor(o);
+      s.es ? boom.beku(o) : boom.ekor(o);
     }
-    peluru(p);
+    s.es ? bolaEs(p) : peluru(p);
     if (k >= 1) {
-      sparks("kena", s.b);
+      sparks(s.es ? "beku" : "kena", s.b);
+      if (s.es) boom.beku(s.b, 9, 1.5);
       return 0;
     }
     return 1;
@@ -1267,8 +1278,8 @@ export function potret(kinds, warna) {
     if (k == "Landak") a.base = a.clip = "siap";
     draw(k, mat(0, 0, 0), sample(k, a.clip, 0));
     kirimPool();
-    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : k == "Setrum" ? 3.9 : 3,
-      d = k == "Landak" ? 14 : k == "Setrum" ? 20 : 17;
+    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : { Setrum: 3.9, Cumi: 4.2, KudaLaut: 4.4, Kerang: 2.9 }[k] || 3,
+      d = k == "Landak" ? 14 : { Setrum: 20, Cumi: 20, KudaLaut: 21, Kerang: 18 }[k] || 17;
     c.position.set(d * 0.62, t + d * 0.3, d * 0.74);
     c.lookAt(0, t, 0);
     sun.shadow.needsUpdate = true;

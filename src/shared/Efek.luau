@@ -58,6 +58,13 @@ local RECIPES: { [string]: () -> { Grain } } = {
 		spray(add, 9, 9, 16, { ARANG, { 96, 82, 72 }, { 40, 110, 80 } }, 0.3, 0.6, 46)
 		return list
 	end,
+	-- bola salju pecah: serpihan es berkilau
+	beku = function()
+		local list, add = maker()
+		spray(add, 12, 9, 13, { { 214, 240, 255 }, { 140, 208, 248 }, { 255, 255, 255 } }, 0.3, 0.6, 34)
+		add({ from = 1, to = 5.5, life = 0.35, color = { 190, 230, 255 }, shape = "gelang", fade = 0.45 })
+		return list
+	end,
 	-- bunga api kecil dari bara, melayang naik lalu padam
 	bara = function()
 		local list, add = maker()
@@ -132,7 +139,7 @@ Efek.LEDAKAN = {
 } :: { [string]: any }
 
 Efek.SWEEP_GAP = 2.4 -- jarak antar potong gelombang suara (stud)
-Efek.NAMES = { "moncong", "kena", "bara", "mati", "hancur", "ledak", "ranjau", "serpih", "tiup", "sapu" }
+Efek.NAMES = { "moncong", "kena", "beku", "bara", "mati", "hancur", "ledak", "ranjau", "serpih", "tiup", "sapu" }
 
 function Efek.make(name: string): { Grain }
 	return RECIPES[name]()

@@ -204,6 +204,14 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
       tambah({ jenis: 1, p: geser(0.4), v: new T.Vector3(acak(18, 48), Math.cos(a) * s + 2, Math.sin(a) * s), dari: acak(0.05, 0.1), ke: 0.02, umur: acak(0.18, 0.5), panas: acak(0.9, 1.4), seret: 3, jatuh: 26, c: MESIU, panjang: 0.022 });
     }
   }
+  // kabut beku: jejak tembakan Cumi Beku dan ledakan salju kecil di sasarannya
+  const SALJU = new T.Color(0.72, 0.86, 1);
+  const beku = (p, n = 1, kuat = 1) => {
+    for (let i = 0; i < Math.max(1, Math.round(n * hemat(1))); i++) {
+      const a = acak(0, 6.28), v = n > 1 ? acak(2, 8) * kuat : 0.4;
+      tambah({ p: p.clone(), v: new T.Vector3(Math.cos(a) * v * 0.5, acak(0, 0.8) * v, Math.sin(a) * v), dari: 0.35, ke: acak(0.9, 1.5) * kuat, umur: acak(0.35, 0.8), seret: 4, naik: 0.15, c: SALJU, pekat: 0.42 });
+    }
+  };
   const ekor = (p) => tambah({ p: p.clone(), v: new T.Vector3(acak(2, 6), acak(-0.5, 0.8), acak(-0.5, 0.5)), dari: 0.28, ke: acak(0.6, 0.95), umur: acak(0.35, 0.65), panas: 0.24, seret: 4, naik: 0.2, c: MESIU, pekat: 0.2 });
   // peluru menghantam: percikan api, semburan debu balik arah, dan serpihan
   function hantam(p, h = 1) {
@@ -264,5 +272,5 @@ float al=w*b.z;gl_FragColor=vec4(mix(s,api(t),bara)*al,al*mix(1.,.93,bara));}`,
     for (const a of [aP, aA, aB, aC, aV]) a.needsUpdate = true;
   }
   const bersih = () => { isi = []; udara = []; semburan.length = 0; puing = []; terang = getar = 0; for (const x of noda) { x.sisa = 0; x.m.visible = false; } };
-  return { meledak, embus, sapuan, isiUdara, debuBatu, tembak, ekor, hantam, percik, langkah, bersih, getar: () => getar };
+  return { meledak, embus, sapuan, isiUdara, debuBatu, tembak, ekor, beku, hantam, percik, langkah, bersih, getar: () => getar };
 }

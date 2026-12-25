@@ -10,6 +10,9 @@ Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pema
 | Landak Laut | 25 | Ranjau: terkubur 10 detik, lalu meledak saat musuh mendekat |
 | Batu Kantuk | 60 | Penghalang kuat |
 | Buntal Petasan | 150 | Meledak sekali di area luas |
+| Cumi Beku | 125 | Tembakannya memperlambat musuh; terbuka setelah menang di Teras Karang |
+| Kuda Laut Kembar | 200 | Menembak dua kali; terbuka setelah menang di Teras Karang |
+| Kerang Pelahap | 150 | Menelan satu musuh (bukan bos), lalu mengunyah 16 detik; terbuka setelah menang di Kapal Karam |
 | Ubur Listrik | 175 | Sambaran melompat ke 3 musuh; terbuka setelah menang di Kapal Karam |
 
 Penjaga (selain Landak Laut dan Buntal Petasan) bisa dinaikkan sampai level 3 atau dibongkar.

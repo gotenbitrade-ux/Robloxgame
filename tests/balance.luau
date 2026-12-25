@@ -68,6 +68,18 @@ do
 	local g, ghost = duel("Hantu", 5)
 	g:place("a", "Jangkar", 1, 4); g:place("a", "Tungku", 1, 2); wait(g, 10.5)
 	check(ghost.x < 3 and ghost.x > 2 and ghost.biting, "hantu tembus batu, tertahan penjaga lain")
+	local i, cold = duel("Kepiting", 5)
+	i:place("a", "Cumi", 1, 2); wait(i, 1.2); check(cold.slow > 2 and cold.hp < cold.maxHp, "cumi memperlambat")
+	local k, prey = duel("Kepiting", 3)
+	k:place("a", "Kerang", 1, 2); local clam = k.grid[102]
+	k:_spawn("Ubur", 1, 3.2); wait(k, 0.5)
+	check(not k.enemies[prey.id] and clam.armed and next(k.enemies) ~= nil, "kerang menelan satu saja")
+	wait(k, 16.5); check(next(k.enemies) == nil, "selesai mengunyah lalu menelan lagi")
+	local g2, king = duel("Gurita", 3); g2:place("a", "Kerang", 1, 2); wait(g2, 0.5)
+	check(g2.enemies[king.id] and king.hp < king.maxHp, "bos tidak bisa ditelan")
+	local d = duel("Kepiting", 5); d:place("a", "KudaLaut", 1, 2); wait(d, 1.2)
+	local n = 0; for _, e in d:takeEvents() do if e.t == "tembak" then n += 1 end end
+	check(n == 2, "kuda laut menembak dua kali, bukan " .. n)
 	local w = Sim.new(Config); check(w:stars() == 0, "belum menang")
 	w.phase = "win"; check(w:stars() == 3, "tiga bintang"); w.horns[1] = false; w.horns[2] = false; check(w:stars() == 2, "dua"); w.coreHp = 90; check(w:stars() == 1, "satu")
 end

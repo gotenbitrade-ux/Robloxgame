@@ -16,7 +16,7 @@ local CORAL = Color3.fromRGB(214, 92, 78)
 Views.at = Kit.at
 local part, drum, ball = Kit.part, Kit.drum, Kit.ball
 
--- bentuk tanpa sendi (Genderang dan musuh lama): pakai mesh bila ada
+-- bentuk tanpa sendi (Genderang): pakai mesh bila ada
 local function buildStatic(m: Model, kind: string, plain: (Model) -> ())
 	plain(m)
 	if not Mesh.ready("karakter") then
@@ -231,42 +231,6 @@ local UNITS: { [string]: (Model) -> () } = {
 	end,
 }
 
-local function eyes(m: Model, x: number, y: number, z: number, d: number)
-	for _, s in { -1, 1 } do
-		ball(m, d, V(x, y, z * s), Color3.fromRGB(255, 244, 190), Enum.Material.Neon)
-	end
-end
-
-local ENEMIES: { [string]: (Model) -> () } = {
-	Kepiting = function(m)
-		part(m, V(3.4, 1.8, 5), CFrame.new(0, 1.9, 0), Color3.fromRGB(158, 84, 48), Enum.Material.CorrodedMetal)
-		part(m, V(2.4, 0.8, 3.6), CFrame.new(0.2, 3.1, 0), Color3.fromRGB(118, 66, 44), Enum.Material.CorrodedMetal)
-		for _, s in { -1, 1 } do
-			part(m, V(2.4, 1.4, 1.4), CFrame.new(-2.4, 2, 2.4 * s) * CFrame.Angles(0, 0.3 * s, 0), CORAL, Enum.Material.CorrodedMetal)
-			for i = -1, 1 do
-				part(m, V(0.4, 1.8, 0.4), CFrame.new(i * 1.1, 0.9, 2.7 * s) * CFrame.Angles(-0.4 * s, 0, 0), IRON)
-			end
-		end
-		eyes(m, -1.4, 3.8, 0.8, 0.6)
-	end,
-	Belut = function(m)
-		for i = 0, 5 do
-			ball(m, 1.9 - i * 0.2, V(i * 1.05 - 1.5, 1.4 + math.sin(i * 1.3) * 0.5, math.sin(i * 1.6) * 0.6), Color3.fromRGB(64, 196 - i * 14, 190))
-		end
-		part(m, V(3, 0.9, 0.2), CFrame.new(0.4, 2.5, 0), AMBER, Enum.Material.Neon)
-		eyes(m, -2.3, 1.7, 0.5, 0.5)
-	end,
-	Gurita = function(m)
-		ball(m, 6.5, V(0, 5.6, 0), Color3.fromRGB(74, 52, 116))
-		ball(m, 5, V(0.8, 8, 0), Color3.fromRGB(92, 64, 140))
-		for i = 0, 7 do
-			local a = i * math.pi / 4
-			part(m, V(1, 4.4, 1), CFrame.new(math.cos(a) * 2.7, 1.8, math.sin(a) * 2.7) * CFrame.Angles(math.sin(a) * -0.5, 0, math.cos(a) * 0.5), Color3.fromRGB(110, 78, 160))
-		end
-		eyes(m, -2.9, 6, 1.3, 1.3)
-	end,
-}
-
 function Views.unit(kind: string, level: number?): Model
 	local m, root = newModel(kind)
 	if Rigs.LIST[kind] then
@@ -284,11 +248,7 @@ end
 
 function Views.enemy(kind: string): Model
 	local m, root = newModel(kind)
-	if Rigs.LIST[kind] then
-		buildRig(m, root, kind)
-	else
-		buildStatic(m, kind, ENEMIES[kind])
-	end
+	buildRig(m, root, kind)
 	return m
 end
 

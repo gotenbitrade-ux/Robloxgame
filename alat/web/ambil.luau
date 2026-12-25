@@ -38,7 +38,7 @@ local loaded: any = { Rigs = Rigs, Mesh = { DATA = { rigs = {}, maps = {} }, rea
 env.require = function(n) loaded[n] = loaded[n] or luau.load(fs.readFile(S .. n .. ".luau"), { environment = env } :: any)(); return loaded[n] end
 local Views, Peta = luau.load(fs.readFile(S .. "Views.luau"), { environment = env } :: any)(), env.require("Peta")
 -- karakter tanpa sendi: satu sendi "badan" berisi cahaya bawaannya; geraknya sama seperti di klien Roblox
-for _, kind in { "Genderang", "Kepiting", "Belut", "Gurita" } do
+for _, kind in { "Genderang" } do
 	local foe = kind ~= "Genderang"
 	local model = if foe then Views.enemy(kind) else Views.unit(kind)
 	local parts = {}

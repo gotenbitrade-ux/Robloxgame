@@ -75,7 +75,7 @@ function aturKamera(dt) {
   if (kam.putar) kam.yaw += 14 * dt;
   if (G.papan && v.follow && terdepan) kam.fokus.copy(terdepan).add(V([0, 3, 0]));
   let jarak;
-  if (!G.papan) jarak = Math.max(9 / tan, 7 / (tan * aspek)) * ({ Gurita: 1.5, Hantu: 1.25, Setrum: 1.2 }[galeri.k] || 1);
+  if (!G.papan) jarak = Math.max(9 / tan, 7 / (tan * aspek)) * ({ Gurita: 1.5, Hantu: 1.25, Cumi: 1.25, KudaLaut: 1.25, Belut: 1.3, Kepiting: 1.1, Setrum: 1.2 }[galeri.k] || 1);
   else if (v.tegak) jarak = Math.max(31 / (tan * aspek), 58 / tan / 1.6) + 3;
   else if (v.distance) jarak = v.distance * Math.max(1, (v.wide || 0.9) / aspek);
   else jarak = Math.max(56 / tan / 1.75, 47 / (tan * aspek));
@@ -120,6 +120,7 @@ const titik = (p, x, y, z) => p.clone().add(V([x, y, z]));
 function sesuaikan(u, hp, siap, sakit) {
   const c = G.D.clips[u.k], a = u.a;
   if (u.k == "Landak" && siap && a.base != "siap") { a.base = "siap"; P.play(a, "bangun"); }
+  else if (c.kunyah) P.setBase(a, siap ? "kunyah" : "diam");
   else if (c.lelah) {
     P.setBase(a, hp <= 50 ? "lelah" : "diam");
     if (sakit && c[a.clip].loop) P.play(a, hp <= 50 ? "kenaLelah" : "kena");
@@ -128,6 +129,7 @@ function sesuaikan(u, hp, siap, sakit) {
 function terapkan(s) {
   papan = s;
   hilang.clear(); tersapu.clear();
+  const ditelan = new Map(s.events.filter((e) => e.t == "lahap" && e.utuh).map((e) => [e.id, e]));
   const ada = new Set(), meledak = new Set(), mati = new Set();
   for (const e of s.events) { if (e.t == "ranjau") meledak.add(e.id); if (e.t == "mati") mati.add(e.id); }
   for (const [id, k, jalur, petak, level, hp, siap] of s.units) {
@@ -166,6 +168,12 @@ function terapkan(s) {
   }
   for (const [id, e] of musuh) if (!ada.has(id)) {
     musuh.delete(id);
+    const mulut = ditelan.get(id);
+    if (mulut) { // tersedot ke dalam mulut Kerang
+      const d = at(mulut.lane, mulut.x).sub(e.pos);
+      pergi.push({ k: e.k, a: e.a, pos: e.pos.clone(), sisa: 0.2, v: V([d.x * 4.6, 9, d.z * 4.6]), r: [0, 0, 0], w: [0, 0, 5] });
+      continue;
+    }
     // kena Terompet Kabut: badannya terhempas ke laut bersama kabut
     if (mati.has(id) && (P.tersapu(e.pos.x, e.pos.z) || s.events.some((q) => q.t == "tiup" && Math.abs(at(q.lane, 1).z - e.pos.z) < 2))) {
       tersapu.add(id);
@@ -183,13 +191,21 @@ function kejadian(e) {
   S.bunyi(e.t, e.lane ? sisi(e.x) : 0);
   const p = e.lane ? titik(at(e.lane, e.x), 0, 2.4, 0) : V([0, 0, 0]), u = e.lane && isiPetak(e.lane, e.x);
   switch (e.t) {
+    case "beku":
     case "tembak": {
-      if (u) P.play(u.a, "aksi");
-      const m = u ? u.pos.clone().add(V(P.rigs.ringan.Meriam.muzzle)) : titik(p, 3, 0, 0);
-      P.sparks("moncong", m);
+      const es = e.t == "beku", dua = e.n == 2; // tembakan kedua Kuda Laut keluar dari kembarannya yang toska
+      if (u && !dua) P.play(u.a, "aksi");
+      const m = u ? u.pos.clone().add(V(P.rigs.ringan[u.k].muzzle)) : titik(p, 3, 0, 0);
+      if (dua) { m.y += 0.45; m.z -= 2.6; }
+      es ? P.embusBeku(m) : P.sparks("moncong", m);
       const sasaran = titik(at(e.lane, e.to), -2.7, 3, 0); // bagian depan badan musuh, supaya hantamannya terlihat
       sasaran.x = Math.max(sasaran.x, m.x + 1);
-      P.shoot(m, sasaran);
+      P.shoot(m, sasaran, es);
+      break;
+    }
+    case "lahap": {
+      if (u) P.play(u.a, "aksi");
+      if (!e.utuh) P.sparks("hancur", titik(at(e.lane, e.to), 0, 3, 0));
       break;
     }
     case "sambar": {
@@ -523,8 +539,8 @@ function selesai(menang) {
 }
 
 /* ---------- galeri karakter ---------- */
-const GERAK = { diam: "Diam", aksi: "Aksi", muncul: "Muncul", serang: "Menyerang", mati: "Roboh", bangun: "Bangun", siap: "Siap", lelah: "Retak", habis: "Terpakai" };
-const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup", Setrum: "Sambar" };
+const GERAK = { diam: "Diam", aksi: "Aksi", muncul: "Muncul", serang: "Menyerang", mati: "Roboh", bangun: "Bangun", siap: "Siap", kunyah: "Mengunyah", lelah: "Retak", habis: "Terpakai" };
+const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup", Setrum: "Sambar", Cumi: "Hembus", KudaLaut: "Tembak", Kerang: "Telan" };
 const galeri = { rusak: 0, tuju: 0, k: "Tungku", a: null, hilang: null, tunggu: 0 };
 function namaKarakter(k) { return [...daftar.penjaga, ...daftar.musuh].find((x) => x.kind == k)?.name || "Terompet Kabut"; }
 function pilihKarakter(k) {
@@ -532,7 +548,7 @@ function pilihKarakter(k) {
   galeri.k = k; galeri.a = P.newA(k); galeri.hilang = null; galeri.tunggu = 0;
   P.clearFx();
   kam.nama = "galeri"; kam.putar = !reda; kam.zoom = 1; kam.pitch = 16; kam.yaw = k == "Meriam" || k == "Terompet" ? 32 : musuhKah(k) ? -46 : 12;
-  kam.fokus.set(0, k == "Gurita" ? 6.5 : k == "Hantu" || k == "Setrum" ? 5 : 4, 0);
+  kam.fokus.set(0, k == "Gurita" ? 6.5 : ["Hantu", "Setrum", "Cumi", "KudaLaut"].includes(k) ? 5 : 4, 0);
   gambarGaleri();
 }
 const musuhKah = (k) => daftar.musuh.some((m) => m.kind == k);
@@ -542,7 +558,7 @@ function gambarGaleri() {
   $("siapa").innerHTML = semua.map((x) => `<button id="g-${x}" data-k="${x}" aria-pressed="${x == k}">${namaKarakter(x)}</button>`).join("");
   const c = Object.keys(GERAK).filter((g) => G.D.clips[k][g]);
   $("gerak").hidden = c.length < 2;
-  $("gerak").innerHTML = c.map((g) => `<button id="a-${g}" data-g="${g}" aria-pressed="${!!G.D.clips[k][g].loop && galeri.a.base == g}">${g == "aksi" ? NAMA_AKSI[k] || GERAK[g] : g == "diam" && k == "Ubur" ? "Berjalan" : g == "diam" && k == "Hantu" ? "Melayang" : g == "diam" && k == "Landak" ? "Terkubur" : GERAK[g]}</button>`).join("");
+  $("gerak").innerHTML = c.map((g) => `<button id="a-${g}" data-g="${g}" aria-pressed="${!!G.D.clips[k][g].loop && galeri.a.base == g}">${g == "aksi" ? NAMA_AKSI[k] || GERAK[g] : g == "diam" && (k == "Ubur" || k == "Kepiting" || k == "Gurita") ? "Berjalan" : g == "diam" && k == "Belut" ? "Berenang" : g == "diam" && k == "Hantu" ? "Melayang" : g == "diam" && k == "Landak" ? "Terkubur" : GERAK[g]}</button>`).join("");
   if (layar == "galeri" && innerHeight - $("galeri").offsetHeight != T) pas();
 }
 function gerakkan(g) {
@@ -556,8 +572,10 @@ function gerakkan(g) {
     P.play(a, k == "Jangkar" && g == "aksi" && a.base == "lelah" ? "kenaLelah" : g);
   }
   if (g == "aksi") {
-    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema", Setrum: "sambar" }[k]);
+    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema", Setrum: "sambar", Cumi: "beku", KudaLaut: "tembak", Kerang: "lahap" }[k]);
     if (k == "Meriam") { const s = V(m).add(V([0, 1, 0])); P.shoot(s, titik(s, 15, -3, 0)); P.sparks("moncong", s); }
+    else if (k == "Cumi") { const s = V(m).add(V([0, 1, 0])); P.embusBeku(s); P.shoot(s, titik(s, 14, -3, 0), true); }
+    else if (k == "KudaLaut") for (const i of [0, 1]) P.nanti(i * 0.22, () => { const s = V(m).add(V([0, 1 + i * 0.45, -2.6 * i])); P.sparks("moncong", s); P.shoot(s, titik(s, 14, -3, 0)); });
     else if (k == "Setrum") { const s = V(m).add(V([0, 1, 0])); P.sambar([s, titik(s, 7, -1, 2), titik(s, 10, -2, -4)]); }
     else if (k == "Tungku") P.nanti(0.4, () => P.bara(V([0, 5.6, 0])));
     else if (k == "Landak") { P.sparks("ranjau", V([0, 3, 0]), 0.27); galeri.hilang = 0.28; }
@@ -689,7 +707,7 @@ tekan("siapa", (e) => { const k = e.target.closest("button")?.dataset.k; if (k) 
 tekan("gerak", (e) => { const g = e.target.closest("button")?.dataset.g; if (g) gerakkan(g); });
 addEventListener("keydown", (e) => {
   if (e.key == "Escape") { if (kartu) pilihKartu(kartu); else if (dipilih) tutupPilihan(); else if (layar == "main") ke("jeda"); else if (layar == "jeda") ke("main"); else if (layar == "panduan") ke(asalPanduan); }
-  if (layar == "main" && +e.key >= 1 && +e.key <= daftar.penjaga.length) pilihKartu(daftar.penjaga[e.key - 1].kind);
+  if (layar == "main" && /^[0-9]$/.test(e.key) && daftar.penjaga[(+e.key + 9) % 10]) pilihKartu(daftar.penjaga[(+e.key + 9) % 10].kind);
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && layar == "main") ke("jeda"); });
 

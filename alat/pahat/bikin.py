@@ -8,7 +8,7 @@ if not os.path.exists(SO) or os.path.getmtime(SO) < os.path.getmtime(HERE + '/pa
     subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', SO, HERE + '/pahat.c', '-lm'])
 L = C.CDLL(SO)
 P = np.dtype([('p', 'f4', 3), ('r', 'f4', 9), ('h', 'f4', 3), ('shape', 'i4'), ('style', 'i4'), ('seed', 'f4'), ('round', 'f4'), ('blend', 'f4')])
-HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU = range(21)
+HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU, KARAT, SISIK = range(23)
 SHAPE = {'kotak': 0, 'bola': 1, 'tabung': 2}
 rng = np.random.default_rng(5)
 
@@ -143,13 +143,68 @@ def bening(c, joint, v, ao):
     k = np.maximum(np.maximum(inti, halo), urat)[:, None]; api = ramp(s, [(0, (255, 236, 120)), (.3, (255, 196, 40)), (.42, (255, 150, 60)), (1, (255, 214, 90))])
     return np.clip((col * (1 - k) + api * k) * a, 0, 1)
 
-BARU = ('Hantu', 'Setrum') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
+# besi tua: cat merah yang mengelupas, karat jingga di tepi kelupasan, dan besi cokelat di baliknya
+def berkarat(c, v, n, ao):
+    besi = ramp(noise(v, 1.7, 3), [(-.7, (74, 58, 54)), (0, (106, 82, 72)), (.7, (134, 104, 88))])
+    cat = np.array([178, 44, 44]) / 255 * (1 + .12 * noise(v, 2.9, 6))[:, None]
+    m = noise(v, 1.25, 11) + .45 * noise(v, 3.6, 4); batas = {'karatMerah': -.12, 'karat': .52, 'karatTua': .6}[c]
+    k = np.clip((m - batas) / .10, 0, 1)[:, None]; tepi = np.exp(-((m - batas) / .13) ** 2)[:, None]
+    bintik = np.clip(noise(v, 5.5, 9) * 3 - 1.3, 0, 1)[:, None]
+    col = besi * (1 - k) + cat * k; jingga = np.array([190, 100, 50]) / 255; col = col * (1 - .6 * tepi) + jingga * .6 * tepi; col = col * (1 - .5 * bintik) + jingga * .5 * bintik
+    return np.clip(col * (.26 + .74 * ao)[:, None], 0, 1)
+
+# punggung toska ke biru ke ungu di ekor, perut krem
+def kulit_belut(joint, v, ao, jalur):
+    a = (.4 + .6 * ao)[:, None]
+    if not joint.startswith('ruas'): return np.clip(ramp(v[:, 1] + .2 * noise(v, 1.5, 2), [(1.3, (120, 214, 200)), (1.9, (30, 186, 190)), (3.4, (22, 134, 186))]) * a, 0, 1)
+    P_ = np.array(jalur, 'f4'); d2 = ((v[:, None] - P_[None]) ** 2).sum(2); i = d2.argmin(1); T = np.gradient(P_, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)
+    up = np.stack([T[:, 1], -T[:, 0], 0 * T[:, 0]], 1); d = v - P_[i]; d -= (d * T[i]).sum(1, keepdims=True) * T[i]; d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-6
+    h = (d * up[i]).sum(1); u = i / (len(P_) - 1)
+    atas = ramp(u, [(0, (24, 158, 190)), (.3, (26, 122, 200)), (.6, (44, 78, 196)), (.85, (92, 58, 190)), (1, (140, 84, 190))]) * (1 + .14 * h + .10 * noise(v, 2.2, 3))[:, None]
+    k = np.clip((-.42 - h) / .16, 0, 1)[:, None] * (1 - np.clip((u - .8) / .15, 0, 1))[:, None]; krem = np.array([242, 226, 176]) / 255 * (1 - .10 * (np.sin(u * 150) > .55))[:, None]
+    return np.clip((atas * (1 - k) + krem * k) * a, 0, 1)
+
+# cangkang kerang: garis tumbuh melingkar dari engsel, bibir krem, bagian dalam ungu ke toska
+def kulit_kerang(joint, v, n, ao):
+    d = v - np.array([-2.1, 1.8, 0]); r = np.linalg.norm(d, axis=1); atas = joint == 'atas'
+    luar = ramp(r + .3 * noise(v, 1.2, 3), [(.5, (150, 108, 88)), (2.2, (206, 160, 136)), (3.6, (222, 180, 160)), (4.4, (252, 226, 176))]) * (1 - .10 * (np.sin(r * 11 + noise(v, 1.5, 2)) > .45))[:, None] * (1 + .08 * noise(v, 3, 5))[:, None]
+    dalam = ramp(r, [(.8, (92, 30, 120)), (3, (142, 72, 190)), (4.2, (220, 170, 200))] if atas else [(.8, (120, 40, 140)), (2.8, (132, 84, 206)), (4, (72, 190, 220))])
+    k = np.clip(((-n[:, 1] if atas else n[:, 1]) - .15) * 3, 0, 1)[:, None] * np.clip((4.75 - r) * 2.5, 0, 1)[:, None]
+    return np.clip((luar * (1 - k) + dalam * k) * (.32 + .68 * ao)[:, None], 0, 1)
+
+# kuda laut: punggung berwarna, perut krem berlapis pelat
+def kulit_kuda(c, v, n, ao):
+    jingga = c == 'kudaJingga'
+    dasar = ramp(v[:, 1] + .4 * noise(v, 1.4, 2), [(1.4, (250, 150, 60)), (3, (232, 84, 50)), (6, (240, 104, 70))] if jingga else [(1.4, (70, 206, 184)), (3, (18, 150, 146)), (6.4, (28, 176, 164))])
+    k = (np.clip((n[:, 0] - .42) * 6, 0, 1) * (v[:, 1] > 2.7) * (v[:, 1] < (5.25 if jingga else 5.7)))[:, None]; krem = np.array([250, 226, 182]) / 255
+    alur = (1 - .26 * (np.sin(v[:, 1] * 13) > .72) * (v[:, 1] < 5.5))[:, None]
+    return np.clip((dasar * (1 - k) + krem * k) * alur * (.36 + .64 * ao)[:, None], 0, 1)
+
+# kulit gurita: ungu tua berbercak, sisi bawah kemerahan
+def kulit_gurita(v, n, ao):
+    col = ramp(noise(v, 1.0, 5) + .5 * noise(v, 3.0, 2), [(-.9, (58, 38, 88)), (0, (88, 56, 116)), (.9, (124, 80, 138))])
+    k = np.clip(-n[:, 1] * 1.2 - .1, 0, 1)[:, None]; col = col * (1 - .75 * k) + np.array([168, 88, 122]) / 255 * .75 * k
+    return np.clip(col * (.30 + .70 * ao)[:, None], 0, 1)
+
+BARU = ('Hantu', 'Setrum', 'Kepiting', 'Belut', 'Gurita', 'Kerang', 'KudaLaut', 'Cumi') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
 def rig(kind, r, colors):
     piv = {j['name']: np.array(j['pivot']) for j in r['joints']}; scene = []; groups = {}
     for i, q in enumerate(r['parts']):
         c, mat = q['color'], q.get('material')
         p = {'p': q['pos'], 'r': euler(*q['rot']), 's': q['size'], 'b': q['shape'], 'c': colors[c], 'seed': float(rng.random()), 'y': DAGING, 'k': .25, 'o': .14}
-        if mat == 'logam': p.update(y=LOGAM, k=.05, o=.1)
+        if c.startswith('karat') : p.update(y=KARAT, k=.03 if q['shape'] != 'bola' else .1, o=.1)
+        elif c in ('sirip', 'mataKuning'): p.update(y=JELI, k=.12)
+        elif c in ('siripJingga', 'siripToska', 'mantel', 'mutiara', 'lensa', 'lidah'): p.update(y=JELI, k=.2)
+        elif c in ('kudaJingga', 'kudaToska'): p.update(y=SISIK, k=.28)
+        elif c == 'kulitKerang': p.update(y=HALUS, k=.2)
+        elif c in ('cumi', 'tudung'): p.update(y=JELI, k=.4)
+        elif c in ('es', 'kristal'): p.update(y=ES if c == 'es' else JELI, k=.02, o=.05)
+        elif c == 'salju': p.update(y=SALJU, k=.3)
+        elif c == 'syal': p.update(y=KAIN, k=.06, o=.2)
+        elif c == 'kerikil': p.update(y=MARMER, k=.05)
+        elif c in ('belut', 'perutBelut'): p.update(y=SISIK, k=.35)
+        elif c in ('gurita',): p.update(k=.5)
+        elif mat == 'logam': p.update(y=LOGAM, k=.05, o=.1)
         elif mat == 'kayu' or c.startswith('kayu'): p.update(y=KAYU, k=.05 if min(q['size']) < .5 else .14, o=.2)
         elif c.startswith('batu'): p.update(y=BATU, k=.45, o=.3)
         elif c in ('jeli', 'jeliMuda'): p.update(y=JELI, k=.55)
@@ -169,7 +224,7 @@ def rig(kind, r, colors):
     out = []
     for n, ((joint, mat, c), ps) in enumerate(groups.items()):
         if c == 'cangkang': ps = [{'p': [-1.5, 2.75, 0], 'r': np.eye(3), 's': [4.5, 4.3, 4.5], 'b': 'bola', 'c': [255, 255, 255], 'seed': .3, 'y': SPIRAL, 'k': 0}]
-        m = sculpt(ps, scene, .12 if c == 'pasir' else .06 if kind in BARU and (joint in ('kepala', 'kubah', 'alis') or joint.startswith('tangan')) else .085, .5 if ps[0]['y'] == DAUN else .30, 1.1, 16000 if c in ('jeli', 'jas') and joint in ('kubah', 'badan') else 9000)
+        m = sculpt(ps, scene, .12 if c == 'pasir' else .06 if kind in ('Hantu', 'Setrum', 'Belut', 'KudaLaut') and (joint in ('kepala', 'kepala1', 'kepala2', 'kubah', 'alis', 'rahang') or joint.startswith('tangan')) else .085, .5 if ps[0]['y'] == DAUN else .30, 1.1, 16000 if c in ('jeli', 'jas') and joint in ('kubah', 'badan') else 14000 if kind == 'Kerang' and joint == 'atas' else 5000 if kind == 'KudaLaut' else 14000 if kind == 'Kepiting' and joint == 'badan' or kind == 'Gurita' and joint == 'kepala' else 3200 if kind == 'Gurita' else 9000)
         if m is None: continue
         v, f, nn, ao, who = m; col = tint(v, nn, ao, who, ps)
         if c == 'cangkang':
@@ -180,7 +235,19 @@ def rig(kind, r, colors):
         if c in ('jeli', 'hantu', 'hantuMuda'): col = bening(c, joint, v, ao)
         if c in ('jas', 'topi'): # kain lapuk: bercak pudar dan noda garam
             col *= (1 - .22 * np.clip(noise(v, 2.3, 4) * 3 - .5, 0, 1))[:, None]; col += (np.array([.10, .10, .09]) * np.clip(noise(v, 3.7, 8) * 3 - 1.2, 0, 1)[:, None])
-        if c == 'karat': k = np.clip(noise(v, 3.1, 6) * 2 + .3, 0, 1)[:, None]; col = col * (1 - .55 * k) + np.array([.80, .36, .12]) * k * .55 * ao[:, None]
+        if c.startswith('karat'): col = berkarat(c, v, nn, ao)
+        if c == 'belut': col = kulit_belut(joint, v, ao, [q['pos'] for q in r['parts'] if q['color'] == 'belut' and q['joint'].startswith('ruas')])
+        if c == 'kulitKerang': col = kulit_kerang(joint, v, nn, ao)
+        if c.startswith('kuda'): col = kulit_kuda(c, v, nn, ao)
+        if c in ('siripJingga', 'siripToska'): col = np.clip(ramp(np.clip((v[:, 0] + 1.6) / 1.6, 0, 1), [(0, (255, 214, 92)), (1, (244, 112, 50))] if c == 'siripJingga' else [(0, (186, 246, 212)), (1, (44, 180, 168))]) * (.5 + .5 * ao)[:, None], 0, 1)
+        if c in ('cumi', 'tudung'): # embun beku menumpuk di sisi atas
+            k = np.clip((nn[:, 1] - (.62 if c == 'cumi' else .45) + .5 * noise(v, 2.6, 4)) * 2.2, 0, 1)[:, None] * (.55 if c == 'cumi' else .8); dasar = np.array(colors[c]) / 255 * (1 + .10 * noise(v, 1.3, 6))[:, None]
+            col = np.clip((dasar * (1 - k) + np.array([.90, .95, 1.]) * k) * (.40 + .60 * ao)[:, None], 0, 1)
+        if c == 'syal':
+            strip = (np.sin(np.arctan2(v[:, 2], v[:, 0]) * 8 + (v[:, 1] < 2.35) * v[:, 1] * 9) > 0)[:, None]
+            col = np.where(strip, np.array([[196, 40, 56]]), np.array([[244, 222, 208]])) / 255 * (.4 + .6 * ao)[:, None]
+        if c == 'gurita': col = kulit_gurita(v, nn, ao)
+        if c == 'sirip': col = np.clip(ramp(noise(v, 2.4, 5), [(-.6, (255, 150, 20)), (.1, (255, 196, 36)), (.7, (255, 232, 110))]) * (.5 + .5 * ao)[:, None], 0, 1)
         if c in ('toska',): # buntal: punggung berbintik
             col *= (1 - .28 * np.clip(noise(v, 2.6, 2) * 3 - .6, 0, 1))[:, None]
         if c in ('oranye', 'merah'): col *= (1 + .16 * np.clip(noise(v, 4.5, 3) * 3 - 1, 0, 1))[:, None]
