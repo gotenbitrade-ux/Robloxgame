@@ -13,7 +13,7 @@ Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pema
 
 Penjaga (selain Landak Laut dan Buntal Petasan) bisa dinaikkan sampai level 3 atau dibongkar.
 
-Peta: Teras Karang, Kapal Karam, Gua Kristal, Kota Tenggelam, Teluk Beku, dan Dermaga Kayu. Ganti lewat tombol Map sebelum memasang penjaga; setelah menang, game pindah ke peta berikutnya.
+Peta: Teras Karang, Kapal Karam, Gua Kristal, Kota Tenggelam, Teluk Beku, dan Dermaga Kayu. Ganti lewat tombol Map sebelum memasang penjaga; setelah menang, game pindah ke peta berikutnya. Nyawa musuh naik di tiap peta (`Config.MAP_HP`).
 
 Kamera: geser layar untuk memutar 360°, cubit atau roda tetikus untuk mendekat, dan tombol kiri untuk sudut siap pakai.
 
@@ -40,7 +40,7 @@ Aturan, angka, karakter, gerakan, efek, dan peta diambil dari `src/shared` dan `
 cd alat/web && npm ci && npm test && npm run build
 ```
 
-Hasilnya folder `dist/web`: berkas statis yang bisa ditaruh di hosting mana pun. Setiap perubahan di `main` terbit otomatis ke branch `web-rilis`, lalu disajikan Worker Cloudflare `mercusuar` (`web/worker.js`) di https://mercusuar.alamgrup21.workers.dev. Butuh `lune` di PATH (atau `LUNE=/jalur/ke/lune`). Yang terpisah dari Roblox hanya tampilan: tombol, cahaya, dan simpanan rekor (di perangkat pemain).
+Hasilnya folder `dist/web`: berkas statis yang bisa ditaruh di hosting mana pun. Setiap perubahan di `main` terbit otomatis ke branch `web-rilis`, lalu disajikan Worker Cloudflare `mercusuar` (`web/worker.js`) di https://mercusuar.alamgrup21.workers.dev. Butuh `lune` di PATH (atau `LUNE=/jalur/ke/lune`). Yang terpisah dari Roblox hanya tampilan: tombol, cahaya, suara (`web/suara.js`), panduan, dan simpanan rekor (di perangkat pemain).
 
 ## Isi repo
 

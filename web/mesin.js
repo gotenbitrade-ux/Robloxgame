@@ -14,7 +14,7 @@ export async function nyalakan() {
   };
   const baca = async (...a) => JSON.parse(await panggil(...a));
   return {
-    mulai: (benih) => panggil("mulai", benih),
+    mulai: (benih, map) => panggil("mulai", benih, map),
     langkah: (dt) => panggil("langkah", dt),
     keadaan: () => baca("keadaan"),
     aksi: (apa, jalur, petak, jenis = "") => baca("aksi", apa, jalur, petak, jenis),

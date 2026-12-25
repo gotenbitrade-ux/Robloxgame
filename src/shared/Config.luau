@@ -16,6 +16,8 @@ Config.MAX_LEVEL = 3
 Config.LEVEL_BONUS = 0.6 -- tiap level menambah 60% kekuatan
 Config.EXTRA_PLAYER_HP = 0.5 -- musuh lebih tebal per pemain tambahan
 Config.SELL_RATE = 0.5
+-- nyawa musuh per peta, dari yang termudah; peta yang tidak tertulis = 1
+Config.MAP_HP = { Teras = 1, Kapal = 1.3, Gua = 1.6, Kota = 2, Beku = 2.5, Dermaga = 3 }
 
 Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi" }
 Config.UNITS = {

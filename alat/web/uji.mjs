@@ -40,6 +40,17 @@ let menang = 0;
 for (let b = 1; b <= 4; b++) { const r = await main(b, true); console.log(`bot ${b}: ${r.hasil}, gelombang ${r.gelombang}`); menang += r.hasil == "win"; }
 assert.ok(menang > 0, "bot sederhana seharusnya bisa menang");
 
+// peta yang lebih jauh musuhnya lebih tebal
+const tahan = async (map) => {
+  await mesin.mulai(3, map);
+  await minta("aksi", "pasang", 1, 3, "Meriam");
+  let kena = 0;
+  for (let i = 0; i < 900; i++) { await mesin.langkah(0.1); const s = await minta("keadaan"); kena += s.events.filter((e) => e.t == "tembak").length; if (s.events.some((e) => e.t == "mati" && e.lane == 1)) break; }
+  return kena;
+};
+const [mudah, sulit] = [await tahan("Teras"), await tahan("Dermaga")];
+assert.ok(sulit > mudah, `Dermaga seharusnya lebih sulit (${sulit} vs ${mudah} tembakan)`);
+
 // penolakan yang sama seperti di server Roblox
 await mesin.mulai(9);
 assert.equal((await minta("aksi", "pasang", 1, 1, "Tungku")).ok, true);

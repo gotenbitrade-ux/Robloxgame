@@ -32,6 +32,7 @@ function Sim.new(config: any, seed: number?)
 		self.horns[lane] = true
 	end
 	self.sweeps = {} :: { { lane: number, x: number, hit: { [number]: boolean } } }
+	self.toughness = 1 -- pengali nyawa musuh, lihat setMap
 	self.wave = 0
 	self.phase = "prep" -- prep | wave | win | lose
 	self.timer = config.FIRST_PREP
@@ -73,6 +74,11 @@ function Sim.addPlayer(self: SimT, pid: any)
 		-- pemain yang datang terlambat dapat modal lebih
 		self.players[pid] = self.config.START_BARA + self.wave * 50
 	end
+end
+
+-- peta yang lebih jauh musuhnya lebih tebal
+function Sim.setMap(self: SimT, id: string)
+	self.toughness = self.config.MAP_HP[id] or 1
 end
 
 function Sim.removePlayer(self: SimT, pid: any)
@@ -189,7 +195,7 @@ end
 function Sim._spawn(self: SimT, kind: string, lane: number, x: number)
 	local def = self.config.ENEMIES[kind]
 	local extra = math.max(self:playerCount() - 1, 0) * self.config.EXTRA_PLAYER_HP
-	local hp = def.hp * (1 + extra)
+	local hp = def.hp * (1 + extra) * self.toughness
 	local id = self:_id()
 	self.enemies[id] = {
 		id = id, kind = kind, lane = lane, x = x, hp = hp, maxHp = hp,

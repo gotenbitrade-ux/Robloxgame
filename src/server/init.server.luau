@@ -93,6 +93,7 @@ local gotStore, store = pcall(function()
 end)
 
 local sim = Sim.new(Config)
+sim:setMap(mapId)
 local lastAction: { [Player]: number } = {}
 local ready: { [Player]: boolean } = {}
 
@@ -168,6 +169,7 @@ actionEvent.OnServerEvent:Connect(function(player, action, lane, col, kind)
 			message = "Map hanya bisa diganti sebelum memasang penjaga"
 		else
 			setMap(lane)
+			sim:setMap(lane)
 			sim.timer = math.max(sim.timer, 15)
 			ok, message = true, "Map: " .. Peta.LIST[lane].name
 		end
@@ -228,6 +230,7 @@ local function restart()
 		setMap(Peta.next(mapId))
 	end
 	sim = Sim.new(Config)
+	sim:setMap(mapId)
 	for _, player in Players:GetPlayers() do
 		sim:addPlayer(player)
 	end

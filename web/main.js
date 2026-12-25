@@ -1,6 +1,7 @@
 // Permainan versi web: menghubungkan aturan (mesin.js), panggung 3D (gambar.js), dan tombol di layar.
 import "./huruf.css";
 import * as P from "./gambar.js";
+import * as S from "./suara.js";
 import { nyalakan } from "./mesin.js";
 
 const { G, at, V } = P;
@@ -23,7 +24,7 @@ const simpan = () => { try { localStorage.setItem("mercusuar", JSON.stringify(si
 
 /* ---------- keadaan ---------- */
 let mesin, daftar, papan = null; // papan = keadaan terakhir dari aturan
-let layar = "muat"; // muat | menu | main | jeda | akhir | galeri
+let layar = "muat"; // muat | menu | main | jeda | akhir | galeri | panduan
 let laju = 1, sisa = 0, sibuk = false, ronde = 0;
 let kartu = null, dipilih = null, info = null;
 let penjaga = new Map(), musuh = new Map(), pergi = [], terompet = [], angka = [];
@@ -93,7 +94,7 @@ function aturKamera(dt) {
 }
 function pas() {
   L = innerWidth;
-  const bar = layar == "galeri" ? $("galeri") : layar == "menu" || layar == "muat" ? null : $("kartu");
+  const bar = layar == "galeri" ? $("galeri") : layar == "menu" || layar == "muat" || (layar == "panduan" && asalPanduan == "menu") ? null : $("kartu");
   T = Math.max(innerHeight - (bar?.offsetHeight || 0), 120);
   P.ukuran(L, T);
   const r = Math.min(devicePixelRatio, 2);
@@ -129,12 +130,14 @@ function terapkan(s) {
   for (const [id, k, jalur, petak, level, hp, siap] of s.units) {
     ada.add(id);
     let u = penjaga.get(id);
+    if (!u) S.bunyi("pasang", sisi(petak));
     if (!u) penjaga.set(id, (u = { k, a: P.newA(k), pos: at(jalur, petak), petak: kunci(jalur, petak), hp, level, gigit: -9, rusak: 0 }));
-    if (level > u.level) { u.level = level; P.play(u.a, "aksi"); P.sparks("bara", titik(u.pos, 0, 4, 0)); }
+    if (level > u.level) { u.level = level; P.play(u.a, "aksi"); P.sparks("bara", titik(u.pos, 0, 4, 0)); S.bunyi("naik", sisi(petak)); }
     const sakit = hp < u.hp && G.time - u.gigit > 0.5;
     sesuaikan(u, hp, siap, sakit);
     if (sakit) {
       u.gigit = G.time;
+      S.bunyi("gigit", sisi(petak));
       // tiap gigitan mengambil sepotong batu; lewat separuh nyawa batunya retak besar
       if (k == "Jangkar") P.gigit(titik(u.pos, 1.9, 2 + Math.random() * 2.6, Math.random() * 1.6 - 0.8), hp <= 50 && u.hp > 50 ? 2.4 : 1);
     }
@@ -151,6 +154,7 @@ function terapkan(s) {
     ada.add(id);
     const tuju = at(jalur, x);
     let e = musuh.get(id);
+    if (!e && k == "Gurita") S.bunyi("bos", 0.4);
     if (!e) musuh.set(id, (e = { k, a: P.newA(k), pos: tuju.clone(), hp, kaget: 0 }));
     if (hp < e.hp) e.kaget = 1;
     e.tuju = tuju; e.hp = hp;
@@ -170,7 +174,9 @@ function terapkan(s) {
 const hilang = new Map(); // Batu Kantuk yang baru saja lenyap, supaya runtuh sebagai batu
 const tersapu = new Set(); // musuh yang mati karena Terompet Kabut
 const titikBara = () => { const k = $("bara").getBoundingClientRect(); return P.titikLayar(k.left, k.top + k.height / 2); };
+const sisi = (x) => (x - 5) / 8; // letak suara kiri-kanan mengikuti petak
 function kejadian(e) {
+  S.bunyi(e.t, e.lane ? sisi(e.x) : 0);
   const p = e.lane ? titik(at(e.lane, e.x), 0, 2.4, 0) : V([0, 0, 0]), u = e.lane && isiPetak(e.lane, e.x);
   switch (e.t) {
     case "tembak": {
@@ -202,7 +208,7 @@ function kejadian(e) {
       break;
     case "hancur": hilang.has(kunci(e.lane, e.x)) ? P.runtuh(at(e.lane, e.x)) : P.sparks("hancur", p); break;
     case "kena": P.gema(V([-9, 6, p.z]), 22, [242, 230, 206]); pesan("Mercusuar diserang!", true); break;
-    case "gelombang": seru(e.n == papan.waves ? "Gelombang terakhir!" : "Gelombang " + e.n); break;
+    case "gelombang": S.suasana(layar, true); seru(e.n == papan.waves ? "Gelombang terakhir!" : "Gelombang " + e.n); break;
     case "menang": selesai(true); break;
     case "kalah": selesai(false); break;
   }
@@ -223,10 +229,26 @@ function tampilkan() {
   if (kartu) tandaiPetak();
   if (dipilih) perbaruiPilihan();
   // petunjuk untuk pertandingan pertama
-  if (!simpanan.paham) {
-    if (s.units.length) { simpanan.paham = 1; simpan(); }
-    else if (performance.now() > pesanAkhir) pesan(kartu ? "Sekarang ketuk petak yang menyala" : "Pilih kartu Lentera di bawah", false, 0.6);
+  if (!simpanan.paham) bimbing(s);
+  if (s.phase != faseLama) { faseLama = s.phase; S.suasana(layar, s.phase == "wave"); }
+}
+let faseLama = "", lamaNaik = 0;
+function bimbing(s) {
+  const punya = (k) => s.units.some((u) => u[1] == k);
+  const perlu = !punya("Tungku") ? "Tungku" : !punya("Meriam") ? "Meriam" : null;
+  for (const b of $("kartu").children) b.classList.toggle("tunjuk", b.dataset.k == perlu && kartu != perlu && s.bara >= +b.dataset.harga);
+  let isi;
+  if (perlu) {
+    const nama = perlu == "Tungku" ? "Lentera" : "Kepiting Meriam";
+    if (kartu == perlu) isi = perlu == "Tungku" ? "Ketuk petak di dekat mercusuar" : "Ketuk petak di depan Lentera";
+    else if (s.bara < daftar.penjaga.find((d) => d.kind == perlu).cost) isi = `Tunggu Bara cukup untuk ${nama}`;
+    else isi = perlu == "Tungku" ? "Pilih kartu Lentera untuk menghasilkan Bara" : "Bagus! Sekarang pilih Kepiting Meriam";
+  } else {
+    // tahap terakhir cukup tampil sebentar; naik level tidak wajib
+    if (s.units.some((u) => u[4] > 1) || (lamaNaik += KOTAK) > 9) { simpanan.paham = 1; simpan(); return; }
+    isi = "Ketuk penjaga untuk menaikkan levelnya. Jaga kelima jalur!";
   }
+  if (performance.now() > pesanAkhir) pesan(isi, false, 0.6);
 }
 function tandaiPetak() {
   const isi = new Set([...penjaga.values()].map((u) => u.petak)), kosong = [];
@@ -239,7 +261,7 @@ function pilihKartu(k) {
   for (const b of $("kartu").children) b.setAttribute("aria-pressed", b.dataset.k == kartu);
   tandaiPetak();
   const d = daftar.penjaga.find((x) => x.kind == kartu);
-  if (d) pesan(d.info);
+  if (d) { pesan(d.info); S.bunyi("ketuk"); }
 }
 function tutupPilihan() { dipilih = info = null; $("pilihan").hidden = true; P.sorotPetak(0); }
 async function perbaruiPilihan() {
@@ -257,7 +279,7 @@ async function perbaruiPilihan() {
 async function lakukan(apa, jalur, petak, jenis) {
   if (layar != "main") return;
   const r = await mesin.aksi(apa, jalur, petak, jenis);
-  if (!r.ok) pesan(r.pesan, true);
+  if (!r.ok) { pesan(r.pesan, true); S.bunyi("salah"); } else if (apa == "bongkar") S.bunyi("bongkar", sisi(petak));
   terapkan(await mesin.keadaan());
   return r.ok;
 }
@@ -366,7 +388,7 @@ function putaran(n) {
   lalu = n;
   if (n > pesanAkhir) $("pesan").textContent = "";
   if (n > seruAkhir) $("seru").hidden = true;
-  const diam = layar == "jeda";
+  const diam = layar == "jeda" || (layar == "panduan" && asalPanduan == "jeda");
   if (layar == "main") maju(Math.min(lewat, 0.4)); // perangkat lambat tetap bermain dengan kecepatan yang benar
   bingkai(diam ? 0 : asli * (layar == "main" ? laju : 1), asli);
   requestAnimationFrame(putaran);
@@ -375,12 +397,19 @@ function putaran(n) {
 /* ---------- pindah layar ---------- */
 function ke(nama) {
   layar = nama;
-  $("main").hidden = !["main", "jeda", "akhir"].includes(nama);
-  for (const id of ["menu", "jeda", "akhir", "galeri", "muat"]) $(id).hidden = id != nama;
+  $("main").hidden = !["main", "jeda", "akhir"].includes(nama) && !(nama == "panduan" && asalPanduan == "jeda");
+  for (const id of ["menu", "jeda", "akhir", "galeri", "muat", "panduan"]) $(id).hidden = id != nama;
   $("sudut").hidden = true; $("kamera").setAttribute("aria-expanded", "false");
   G.papan = nama != "galeri";
   if (nama != "main") { $("pesan").textContent = ""; $("seru").hidden = true; }
+  S.suasana(nama, nama == "main" && papan?.phase == "wave");
   pas();
+}
+let asalPanduan = "menu";
+function bukaPanduan() { asalPanduan = layar; ke("panduan"); $("panduan").scrollTop = 0; $("panTutup").focus({ preventScroll: true }); }
+function gambarSuara() {
+  const hidup = !simpanan.bisu;
+  for (const b of document.querySelectorAll(".bunyi")) { b.setAttribute("aria-pressed", hidup); if (!b.classList.contains("ikon")) b.textContent = hidup ? "Suara: nyala" : "Suara: mati"; }
 }
 function bersihkan() {
   penjaga.clear(); musuh.clear(); pergi = []; angka = []; sisa = 0;
@@ -391,8 +420,8 @@ function bersihkan() {
 async function mulai() {
   ronde++;
   bersihkan();
-  await mesin.mulai((Math.random() * 1e9) | 0);
-  baraLama = -1;
+  await mesin.mulai((Math.random() * 1e9) | 0, G.map);
+  baraLama = -1; faseLama = ""; lamaNaik = 0; papan = null;
   ke("main");
   tegakLama = tegak();
   pilihSudut("utama");
@@ -484,6 +513,7 @@ function gerakkan(g) {
     P.play(a, k == "Jangkar" && g == "aksi" && a.base == "lelah" ? "kenaLelah" : g);
   }
   if (g == "aksi") {
+    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema" }[k]);
     if (k == "Meriam") { const s = V(m).add(V([0, 1, 0])); P.shoot(s, titik(s, 15, -3, 0)); P.sparks("moncong", s); }
     else if (k == "Tungku") P.nanti(0.4, () => P.bara(V([0, 5.6, 0])));
     else if (k == "Landak") { P.sparks("ranjau", V([0, 3, 0]), 0.27); galeri.hilang = 0.28; }
@@ -582,6 +612,13 @@ tekan("mulai", () => mulai().catch(gagal));
 tekan("peta", (e) => { const k = e.target.closest("button")?.dataset.k; if (k) gantiPeta(k); });
 tekan("henti", () => ke("jeda"));
 tekan("lanjut", () => ke("main"));
+tekan("kePanduan", bukaPanduan);
+tekan("jedaPanduan", bukaPanduan);
+tekan("panTutup", () => ke(asalPanduan));
+for (const b of document.querySelectorAll(".bunyi")) b.addEventListener("click", () => { simpanan.bisu = simpanan.bisu ? 0 : 1; simpan(); S.atur(!simpanan.bisu); gambarSuara(); });
+for (const j of ["pointerdown", "pointerup", "keydown"]) addEventListener(j, () => S.bangunkan(), true);
+document.addEventListener("click", (e) => { const b = e.target.closest?.("button"); if (b && !b.closest("#kartu,#pilihan,#gerak")) S.bunyi("ketuk"); });
+S.atur(!simpanan.bisu); gambarSuara();
 tekan("ulang", () => mulai().catch(gagal));
 tekan("keMenu", keMenu);
 tekan("akhirMenu", keMenu);
@@ -602,7 +639,7 @@ tekan("galTutup", keMenu);
 tekan("siapa", (e) => { const k = e.target.closest("button")?.dataset.k; if (k) { pilihKarakter(k); $("g-" + k).scrollIntoView({ block: "nearest", inline: "center" }); } });
 tekan("gerak", (e) => { const g = e.target.closest("button")?.dataset.g; if (g) gerakkan(g); });
 addEventListener("keydown", (e) => {
-  if (e.key == "Escape") { if (kartu) pilihKartu(kartu); else if (dipilih) tutupPilihan(); else if (layar == "main") ke("jeda"); else if (layar == "jeda") ke("main"); }
+  if (e.key == "Escape") { if (kartu) pilihKartu(kartu); else if (dipilih) tutupPilihan(); else if (layar == "main") ke("jeda"); else if (layar == "jeda") ke("main"); else if (layar == "panduan") ke(asalPanduan); }
   if (layar == "main" && +e.key >= 1 && +e.key <= daftar.penjaga.length) pilihKartu(daftar.penjaga[e.key - 1].kind);
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && layar == "main") ke("jeda"); });
@@ -628,9 +665,10 @@ try {
   pas();
   const foto = P.potret(daftar.penjaga.map((x) => x.kind), "#4a5f96");
   $("kartu").innerHTML = daftar.penjaga.map((d) => `<button id="k-${d.kind}" data-k="${d.kind}" data-harga="${d.cost}" aria-pressed="false" aria-label="${d.name}, ${d.cost} Bara"><img src="${foto[d.kind]}" alt="" draggable="false"><span>${d.name}</span><b>${d.cost}</b></button>`).join("");
+  $("panIsi").innerHTML = daftar.penjaga.map((d) => `<li><img src="${foto[d.kind]}" alt=""><div><b>${d.name}</b> <i>${d.cost} Bara</i><br>${d.info}</div></li>`).join("");
   keMenu();
   // untuk uji otomatis: alat/web/uji.mjs menjalankan bingkai sendiri
-  window.__uji = { G, P, mesin, bingkai, terapkan, keadaan: () => papan, layar: () => layar, kam, lihat, petak: (l, c) => P.layar(at(l, c)), mulai, gantiPeta, langkah: async (n) => { for (let i = 0; i < n && layar == "main"; i++) { await mesin.langkah(KOTAK); terapkan(await mesin.keadaan()); } } };
+  window.__uji = { S, G, P, mesin, bingkai, terapkan, keadaan: () => papan, layar: () => layar, kam, lihat, petak: (l, c) => P.layar(at(l, c)), mulai, gantiPeta, langkah: async (n) => { for (let i = 0; i < n && layar == "main"; i++) { await mesin.langkah(KOTAK); terapkan(await mesin.keadaan()); } } };
   if (!window.__diam) requestAnimationFrame(putaran);
 } catch (e) {
   gagal(e);

@@ -53,10 +53,11 @@ do -- Terompet Kabut
 	wait(b, 4); check(b.coreHp < Config.CORE_HP and not b.enemies[boss.id], "bos tetap bisa menembus")
 end
 
-local function run(seed, bot, players)
+local function run(seed, bot, players, map)
 	math.randomseed(seed)
 	local s = Sim.new(Config)
 	for p = 1, players do s:addPlayer(p) end
+	if map then s:setMap(map) end
 	local t, think = 0, 0
 	while not s:isOver() and t < 3000 do
 		s:step(0.1); t += 0.1; think += 0.1
@@ -105,5 +106,23 @@ for _, case in { { "cerdas", smart, 1 }, { "cerdas x3", smart, 3 }, { "asal", ca
 	print(string.format("%-10s menang %2d/40  gelombang rata2 %.1f  sisa HP %.0f  durasi %.1f menit", case[1], wins, waves / 40, hp / 40, time / 40 / 60))
 	if case[1] == "diam" then check(wins == 0, "diam tidak boleh menang") end
 	if case[1] == "cerdas" then check(wins > 0, "game harus bisa dimenangkan") end
+end
+
+local function medium(s, p) -- rencana yang benar, tetapi hanya bertindak kira-kira tiap 4 detik
+	if math.random() < 0.25 then smart(s, p) end
+end
+for _, map in { "Teras", "Kapal", "Gua", "Kota", "Beku", "Dermaga" } do
+	local out = {}
+	for _, case in { { "cerdas", smart }, { "sedang", medium }, { "asal", casual } } do
+		local wins, hp = 0, 0
+		for seed = 1, 40 do
+			local phase, _, core = run(seed, case[2], 1, map)
+			if phase == "win" then wins += 1 end
+			hp += core
+		end
+		table.insert(out, string.format("%s %2d/40 (HP %3.0f)", case[1], wins, hp / 40))
+		if case[1] == "cerdas" then check(wins >= 30, map .. " harus bisa dimenangkan pemain yang rapi") end
+	end
+	print(string.format("%-8s x%.1f  %s", map, Config.MAP_HP[map], table.concat(out, "  ")))
 end
 print("OK")

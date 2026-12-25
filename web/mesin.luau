@@ -31,10 +31,13 @@ end
 
 local Mesin = {}
 
-function Mesin.mulai(seed: number)
+function Mesin.mulai(seed: number, map: string?)
 	math.randomseed(seed)
 	sim = Sim.new(Config)
 	sim:addPlayer(ME)
+	if map then
+		sim:setMap(map)
+	end
 end
 
 function Mesin.langkah(dt: number)
