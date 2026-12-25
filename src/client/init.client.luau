@@ -129,9 +129,25 @@ barLimit.MaxSize = Vector2.new(820, 120)
 barLimit.MinSize = Vector2.new(420, 72)
 barLimit.Parent = bar
 
+local function locked(def: any): boolean
+	return def ~= nil and def.unlock ~= nil and (tonumber(player:GetAttribute("Bintang_" .. def.unlock)) or 0) < 1
+end
+local function starText(n: number): string
+	return string.rep("★", n) .. string.rep("☆", 3 - n)
+end
+
 local function refreshCards(bara: number)
 	for name, card in cards do
 		local def = Config.UNITS[name]
+		local shut = locked(def)
+		local view = card:FindFirstChildOfClass("ViewportFrame")
+		if view then
+			view.ImageColor3 = if shut then Color3.fromRGB(60, 60, 72) else Color3.new(1, 1, 1)
+		end
+		local sub = card:FindFirstChild("Harga") :: TextLabel?
+		if sub and def then
+			sub.Text = if shut then "Terkunci" else tostring(def.cost)
+		end
 		card.BackgroundColor3 = if name == selected then Color3.fromRGB(92, 82, 138) else PANEL
 		card.BackgroundTransparency = if def and bara < def.cost then 0.55 else 0
 		local stroke = card:FindFirstChildOfClass("UIStroke")
@@ -159,7 +175,7 @@ local function addCard(index: number, key: string, title: string, sub: string, h
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = b
 	label(b, title, UDim2.new(1, -6, 0.24, 0), UDim2.new(0, 3, 0.54, 0), 14)
-	label(b, sub, UDim2.new(1, -6, 0.2, 0), UDim2.new(0, 3, 0.78, 0), 14, AMBER)
+	label(b, sub, UDim2.new(1, -6, 0.2, 0), UDim2.new(0, 3, 0.78, 0), 14, AMBER).Name = "Harga"
 	if Config.UNITS[key] then
 		local view = Instance.new("ViewportFrame")
 		view.BackgroundTransparency = 1
@@ -177,6 +193,11 @@ local function addCard(index: number, key: string, title: string, sub: string, h
 		label(b, if key == "naik" then "+" else "×", UDim2.new(1, 0, 0.5, 0), UDim2.new(0, 0, 0.04, 0), 40, if key == "naik" then AMBER else CORAL)
 	end
 	b.Activated:Connect(function()
+		local def = Config.UNITS[key]
+		if locked(def) then
+			say("Menangkan " .. Peta.LIST[def.unlock].name .. " untuk membuka " .. def.name, CORAL)
+			return
+		end
 		selected = key
 		refreshCards(lastBara)
 		say(hint)
@@ -191,6 +212,9 @@ end
 addCard(#Config.UNIT_ORDER + 1, "naik", "Naikkan", "level", "Tekan penjaga untuk menaikkan levelnya.")
 addCard(#Config.UNIT_ORDER + 2, "bongkar", "Bongkar", "+Bara", "Tekan penjaga untuk membongkarnya.")
 refreshCards(0)
+player.AttributeChanged:Connect(function()
+	refreshCards(lastBara)
+end)
 
 ---------------------------------------------------------------- kamera
 local overview = true
@@ -281,7 +305,7 @@ camButton.Activated:Connect(function()
 end)
 
 -- ganti peta sebelum gelombang pertama
-local mapButton = button("Map", UDim2.new(0, 176, 0, 36), UDim2.new(1, -8, 0, 126), Vector2.new(1, 0))
+local mapButton = button("Map", UDim2.new(0, 226, 0, 36), UDim2.new(1, -8, 0, 126), Vector2.new(1, 0))
 mapButton.Activated:Connect(function()
 	actionEvent:FireServer("peta", Peta.next(mapId))
 end)
@@ -980,6 +1004,31 @@ local function stepEffects(dt: number)
 	end
 end
 
+-- sambaran listrik: garis patah menyala dari satu titik ke titik berikutnya
+local function zap(points: { Vector3 })
+	for i = 2, #points do
+		task.delay((i - 2) * 0.05, function()
+			local a, c = points[i - 1], points[i]
+			local n = math.max(4, math.floor((c - a).Magnitude / 1.6))
+			local from = a
+			for j = 1, n do
+				local to = a:Lerp(c, j / n)
+				if j < n then
+					to += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.8
+				end
+				local p = orb(from, 1, Color3.fromRGB(255, 222, 96))
+				p.Shape = Enum.PartType.Block
+				p.Size = Vector3.new(0.24, 0.24, (to - from).Magnitude + 0.1)
+				p.CFrame = CFrame.lookAt((from + to) / 2, to)
+				TweenService:Create(p, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1, Size = Vector3.new(0.04, 0.04, p.Size.Z) }):Play()
+				Debris:AddItem(p, 0.35)
+				from = to
+			end
+			burst(c, 1, 5, 0.25, Color3.fromRGB(255, 226, 120))
+		end)
+	end
+end
+
 local function float(pos: Vector3, text: string)
 	local p = orb(pos, 0.2, AMBER)
 	p.Transparency = 1
@@ -1093,6 +1142,19 @@ local function playEvent(e: any)
 		goal = Vector3.new(math.max(goal.X, start.X + 1), goal.Y, goal.Z)
 		muzzle(start)
 		shoot(start, goal)
+	elseif e.t == "sambar" then
+		local jelly = unitAt[e.lane * 100 + e.x]
+		local start = pos + Vector3.new(2, 2, 0)
+		if jelly and jelly.anim then
+			Anim.play(jelly.anim, "aksi")
+			local m = Rigs.LIST.Setrum.muzzle
+			start = jelly.base.Position + Vector3.new(m[1], m[2], m[3])
+		end
+		local points = { start }
+		for _, spot in e.path do
+			table.insert(points, Views.at(spot[1], spot[2]) + Vector3.new(-0.6, 3.6, 0))
+		end
+		zap(points)
 	elseif e.t == "gema" then
 		burst(pos, 4, 24, 0.45, Color3.fromRGB(120, 200, 214))
 	elseif e.t == "ledak" then
@@ -1175,6 +1237,10 @@ stateEvent.OnClientEvent:Connect(function(what: string, a: any, b: any)
 		refreshCards(lastBara)
 	end
 	mapButton.Visible = state.wave == 0
+	mapButton.Text = "Map: " .. Peta.LIST[mapId].name .. " " .. starText(tonumber(player:GetAttribute("Bintang_" .. mapId)) or 0) .. " >"
+	if state.phase == "win" and banner.Visible then
+		banner.Text = "Mercusuar selamat!  " .. starText(state.stars)
+	end
 	if state.phase == "prep" then
 		waveText.Text = "Gelombang " .. (state.wave + 1) .. " dalam " .. state.timer
 	elseif state.phase == "wave" then

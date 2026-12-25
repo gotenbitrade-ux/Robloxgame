@@ -8,7 +8,7 @@ if not os.path.exists(SO) or os.path.getmtime(SO) < os.path.getmtime(HERE + '/pa
     subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', SO, HERE + '/pahat.c', '-lm'])
 L = C.CDLL(SO)
 P = np.dtype([('p', 'f4', 3), ('r', 'f4', 9), ('h', 'f4', 3), ('shape', 'i4'), ('style', 'i4'), ('seed', 'f4'), ('round', 'f4'), ('blend', 'f4')])
-HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING = range(19)
+HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU = range(21)
 SHAPE = {'kotak': 0, 'bola': 1, 'tabung': 2}
 rng = np.random.default_rng(5)
 
@@ -120,6 +120,30 @@ def marker(name, at):
 LEAF = lambda q: q['b'] == 'bola' and sorted(q['s'])[0] < .62 * sorted(q['s'])[1]
 near = lambda a, b, d=26: sum((x - y) ** 2 for x, y in zip(a, b)) < d * d
 
+def ramp(t, stops):
+    xs = [s[0] for s in stops]; return np.stack([np.interp(t, xs, [s[1][k] / 255 for s in stops]) for k in range(3)], 1)
+
+# kulit bening: gradasi dari dalam, bukan warna rata
+def bening(c, joint, v, ao):
+    a = ((.34 + .66 * ao) if c.startswith('hantu') else (.55 + .45 * ao))[:, None]
+    if c == 'hantu': return np.clip(ramp(v[:, 1] + .25 * noise(v, 1.1, 2), [(0, (90, 236, 214)), (2.2, (52, 196, 164)), (5, (58, 190, 156)), (7, (84, 210, 176))]) * a, 0, 1)
+    if c == 'hantuMuda': return np.clip(np.array([158, 244, 214]) / 255 * a, 0, 1)
+    if joint.startswith('tentakel'): # ujung tentakel menyala kuning
+        out = np.hypot(v[:, 0], v[:, 2]); return np.clip(ramp(v[:, 1] - .25 * np.clip(out - 1.6, 0, 2), [(1.2, (255, 214, 50)), (1.7, (255, 196, 46)), (2.25, (226, 150, 190)), (2.7, (166, 132, 246)), (3.6, (104, 84, 226))]) * a, 0, 1)
+    if joint == 'badan': return np.clip(ramp(v[:, 1], [(2.4, (108, 92, 232)), (4.4, (84, 60, 200))]) * a, 0, 1)
+    col = ramp(v[:, 1] + .16 * noise(v, 1.6, 3), [(4.1, (120, 214, 255)), (4.8, (92, 176, 255)), (5.4, (120, 92, 236)), (6.4, (160, 74, 226)), (8.2, (190, 96, 240))])
+    # inti listrik di dalam kubah, tampak menembus kulit di atas dahi, dengan urat petir di sekelilingnya
+    d = v - np.array([0, 5.6, 0]); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-6; pusat = np.array([.60, .80, 0]); pusat /= np.linalg.norm(pusat)
+    s = np.arccos(np.clip(d @ pusat, -1, 1)); u = d[:, 2]; w = d @ np.array([-.80, .60, 0]); th = np.arctan2(u, w)
+    inti = np.clip((.40 - s) / .07, 0, 1); halo = np.exp(-np.clip(s - .36, 0, 9) / .13) * .75
+    urat = np.zeros(len(v))
+    for i in range(9):
+        arah = i * 2 * math.pi / 9 + .3 + .30 * np.sin(s * 17 + i * 2.1) + .16 * np.sin(s * 39 + i); beda = np.abs((th - arah + math.pi) % (2 * math.pi) - math.pi) * np.sin(np.clip(s, .01, 1.5))
+        urat = np.maximum(urat, .35 * np.clip(1 - beda / .09, 0, 1) * (s > .3) * np.clip((.78 + .16 * math.sin(i * 5) - s) / .15, 0, 1))
+    k = np.maximum(np.maximum(inti, halo), urat)[:, None]; api = ramp(s, [(0, (255, 236, 120)), (.3, (255, 196, 40)), (.42, (255, 150, 60)), (1, (255, 214, 90))])
+    return np.clip((col * (1 - k) + api * k) * a, 0, 1)
+
+BARU = ('Hantu', 'Setrum') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
 def rig(kind, r, colors):
     piv = {j['name']: np.array(j['pivot']) for j in r['joints']}; scene = []; groups = {}
     for i, q in enumerate(r['parts']):
@@ -128,6 +152,10 @@ def rig(kind, r, colors):
         if mat == 'logam': p.update(y=LOGAM, k=.05, o=.1)
         elif mat == 'kayu' or c.startswith('kayu'): p.update(y=KAYU, k=.05 if min(q['size']) < .5 else .14, o=.2)
         elif c.startswith('batu'): p.update(y=BATU, k=.45, o=.3)
+        elif c in ('jeli', 'jeliMuda'): p.update(y=JELI, k=.55)
+        elif c in ('hantu', 'hantuMuda'): p.update(y=HANTU, k=.1 if q['joint'].startswith('tangan') else .45 if q['joint'].startswith('ekor') else .16)
+        elif c in ('jas', 'jasTua', 'topi'): p.update(y=KAIN, k=.3)
+        elif c.startswith('karang'): p.update(y=KARANG, k=.22)
         elif c == 'pasir': p.update(y=PASIR, k=.6)
         elif c == 'tali': p.update(y=TALI, k=.08)
         elif c == 'teritip': p.update(y=TERITIP, k=.05)
@@ -141,7 +169,7 @@ def rig(kind, r, colors):
     out = []
     for n, ((joint, mat, c), ps) in enumerate(groups.items()):
         if c == 'cangkang': ps = [{'p': [-1.5, 2.75, 0], 'r': np.eye(3), 's': [4.5, 4.3, 4.5], 'b': 'bola', 'c': [255, 255, 255], 'seed': .3, 'y': SPIRAL, 'k': 0}]
-        m = sculpt(ps, scene, .085 if c != 'pasir' else .12, .5 if ps[0]['y'] == DAUN else .30, 1.1, 9000)
+        m = sculpt(ps, scene, .12 if c == 'pasir' else .06 if kind in BARU and (joint in ('kepala', 'kubah', 'alis') or joint.startswith('tangan')) else .085, .5 if ps[0]['y'] == DAUN else .30, 1.1, 16000 if c in ('jeli', 'jas') and joint in ('kubah', 'badan') else 9000)
         if m is None: continue
         v, f, nn, ao, who = m; col = tint(v, nn, ao, who, ps)
         if c == 'cangkang':
@@ -149,6 +177,10 @@ def rig(kind, r, colors):
             side = np.clip((np.abs(v[:, 2]) / 2.25 - .16) * 5, 0, 1); s = .5 + .5 * np.sin(2 * math.pi * (t * side + (1 - side) * v[:, 2] * .62)); s = np.clip((s - .5) * 5 + .5, 0, 1)[:, None]
             shell = np.array([250, 226, 196]) / 255 * (1 - s) + np.array([232, 132, 88]) / 255 * s
             col = shell * (.35 + .65 * ao[:, None]) * (1 + .06 * noise(v, 2.2, 1))[:, None]
+        if c in ('jeli', 'hantu', 'hantuMuda'): col = bening(c, joint, v, ao)
+        if c in ('jas', 'topi'): # kain lapuk: bercak pudar dan noda garam
+            col *= (1 - .22 * np.clip(noise(v, 2.3, 4) * 3 - .5, 0, 1))[:, None]; col += (np.array([.10, .10, .09]) * np.clip(noise(v, 3.7, 8) * 3 - 1.2, 0, 1)[:, None])
+        if c == 'karat': k = np.clip(noise(v, 3.1, 6) * 2 + .3, 0, 1)[:, None]; col = col * (1 - .55 * k) + np.array([.80, .36, .12]) * k * .55 * ao[:, None]
         if c in ('toska',): # buntal: punggung berbintik
             col *= (1 - .28 * np.clip(noise(v, 2.6, 2) * 3 - .6, 0, 1))[:, None]
         if c in ('oranye', 'merah'): col *= (1 + .16 * np.clip(noise(v, 4.5, 3) * 3 - 1, 0, 1))[:, None]
@@ -220,12 +252,15 @@ def main():
         print(name, len(ms), 'mesh', sum(len(m['f']) for m in ms), 'segitiga, terbesar', max(len(m['f']) for m in ms), f"{os.path.getsize(f'{dst}/{name}.glb') / 1e6:.1f} MB glb", flush=True)
     if not only or 'karakter' in only:
         ms = []
-        for kind in sorted(src['rigs']): r = rig(kind, src['rigs'][kind], src['colors']); print(' ', kind, len(r), sum(len(m['f']) for m in r)); ms += r
+        for kind in sorted(set(src['rigs']) - set(BARU)): r = rig(kind, src['rigs'][kind], src['colors']); print(' ', kind, len(r), sum(len(m['f']) for m in r)); ms += r
         for kind in sorted(src['statis']):
             ps = src['statis'][kind]; g = {}
             for q in ps: style(q, ''); g.setdefault((q['m'], tuple(q['c'])), []).append(q)
             for n, ((mat, _), l) in enumerate(g.items()):
                 v, f, nn, ao, who = sculpt(l, ps, .1, .28, 1.2, 6000); ms.append(finish(f'{kind}_{n}', (v, f, nn), tint(v, nn, ao, who, l), {'mat': mat, 'tr': 0, 'grp': '', 'joint': '', 'sty': l[0]['y']}))
+        global rng
+        for kind in BARU:
+            rng = np.random.default_rng(len(kind)); r = rig(kind, src['rigs'][kind], src['colors']); print(' ', kind, len(r), sum(len(m['f']) for m in r)); ms += r
         save('karakter', ms, 20)
     for name in src['maps']:
         if not only or name in only: save(name, world(name, src['maps'][name]), 200)

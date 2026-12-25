@@ -109,6 +109,7 @@ export default (T, R, S, cam) => {
     kain: ["kayu", 0.5, 0.03, { roughness: 0.88, side: T.DoubleSide }],
     tali: ["kayu", 0.6, 0.03, { roughness: 0.9 }],
     mosaik: ["halus", 0.3, 0.02, { roughness: 0.2 }],
+    jeli: ["halus", 0.12, 0.003, { roughness: 0.14 }],
   };
   const STY = [
     "kulit",
@@ -130,6 +131,8 @@ export default (T, R, S, cam) => {
     "mosaik",
     "marmer",
     "kulit",
+    "jeli",
+    "jeli",
   ];
   // Batu yang bisa digigit dan retak. rs = kerusakan tiap batu (0 utuh .. 1 hancur), at = letak bagian ini di badan.
   // Gigitan: titik-titik mesh di dalam bola didorong ke permukaannya sehingga batunya benar-benar cekung.
@@ -170,10 +173,26 @@ GH+=-1.6*retak-.55*vB*gigi;}
 roughnessFactor=max(roughnessFactor,vB*.9);`,
       );
   };
+  // inti listrik di dalam kubah ubur-ubur: urat petir tipis yang merambat dan berkedip
+  const waktu = { value: 0 };
+  const berpetir = (x, at) => {
+    x.uniforms.at = { value: new T.Vector3(...at) };
+    x.uniforms.wt = waktu;
+    x.fragmentShader = x.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 at;uniform float wt;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+{vec3 d=normalize(gP+at-vec3(0.,5.6,0.));float s=acos(clamp(dot(d,vec3(.6,.8,0.)),-1.,1.)),th=atan(d.z,dot(d,vec3(-.8,.6,0.))),urat=0.;
+for(int i=0;i<9;i++){float n=float(i),g=floor(wt*7.+n*.37),a=n*.698+.3+.26*sin(s*15.+n*2.1+g*1.7)+.13*sin(s*37.+n+g*2.9)+.05*sin(s*83.+g);
+float b=abs(mod(th-a+3.14159,6.28318)-3.14159)*sin(clamp(s,.01,1.5)),j=.72+.2*sin(n*5.+g*2.3);urat=max(urat,(smoothstep(.022,.004,b)+.35*smoothstep(.07,.0,b))*step(.33,s)*smoothstep(j,j-.2,s));}
+totalEmissiveRadiance+=vec3(1.,.66,.14)*urat*1.5+vec3(1.,.8,.3)*.35*smoothstep(.4,.0,s)*(.8+.2*sin(wt*9.));}`,
+      );
+  };
   const skin = (k, col, glow = 0, o = {}, at = null) => {
     const [g, f, b, p] = TK[k],
       m = new T.MeshStandardMaterial({ color: col, vertexColors: true, ...p, ...o });
-    m.customProgramCacheKey = () => k + glow + (at ? "retak" : "");
+    m.customProgramCacheKey = () => k + glow + (at ? (k == "jeli" ? "petir" : "retak") : "");
     m.onBeforeCompile = (x) => {
       x.uniforms.gt = { value: GR[g] };
       x.vertexShader = x.vertexShader
@@ -187,7 +206,7 @@ varying vec3 gP,gN;uniform sampler2D gt;float gh(){vec3 w=pow(abs(normalize(gN))
         )
         .replace(
           "#include <color_fragment>",
-          `#include <color_fragment>\nfloat GH=gh();diffuseColor.rgb*=${k == "es" ? ".78+.35*GH;diffuseColor.rgb+=vec3(.5,.62,.66)*smoothstep(.4,.1,GH)*.55" : k == "marmer" ? ".84+.22*GH" : k == "logam" ? ".86+.28*GH" : k == "mosaik" || k == "salju" ? ".9+.2*GH" : ".72+.56*GH"};`,
+          `#include <color_fragment>\nfloat GH=gh();diffuseColor.rgb*=${k == "es" ? ".78+.35*GH;diffuseColor.rgb+=vec3(.5,.62,.66)*smoothstep(.4,.1,GH)*.55" : k == "marmer" ? ".84+.22*GH" : k == "logam" ? ".86+.28*GH" : k == "mosaik" || k == "salju" || k == "jeli" ? ".9+.2*GH" : ".72+.56*GH"};`,
         )
         .replace(
           "#include <roughnessmap_fragment>",
@@ -198,13 +217,20 @@ varying vec3 gP,gN;uniform sampler2D gt;float gh(){vec3 w=pow(abs(normalize(gN))
           `#include <normal_fragment_maps>
 {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);if(abs(dt)>1e-12)normal=normalize(abs(dt)*normal-${(b * 2.2).toFixed(3)}*sign(dt)*(dFdx(GH)*r1+dFdy(GH)*r2));}`,
         );
-      if (glow)
+      // kulit bening: tepinya bercahaya seperti ditembus sinar, dan bagian kuning menyala sendiri
+      if (k == "jeli")
+        q = q.replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+float tepi=1.-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=diffuseColor.rgb*(${glow.toFixed(2)}+.6*tepi*tepi)+vec3(1.,.86,.98)*.10*tepi*tepi*tepi+vec3(1.,.50,.04)*.6*smoothstep(.10,.60,diffuseColor.r-diffuseColor.b);`,
+        );
+      else if (glow)
         q = q.replace(
           "#include <emissivemap_fragment>",
           `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*${glow.toFixed(2)};`,
         );
       x.fragmentShader = q;
-      if (at) bisaRetak(x, at);
+      if (at) (k == "jeli" ? berpetir : bisaRetak)(x, at);
     };
     return m;
   };
@@ -260,6 +286,7 @@ varying vec3 gP,gN;uniform sampler2D gt;float gh(){vec3 w=pow(abs(normalize(gN))
       return m;
     }
     if (h.m == "Glass" || h.m == "kaca") return skin("kulit", col, 0.55, { roughness: 0.15 });
+    if (h.y == 19 || h.y == 20) return skin("jeli", col, h.y == 20 ? 0.14 : 0.12, {}, h.id.startsWith("Setrum_") && h.j == "kubah" ? h.at : null);
     return skin(h.y == 7 && h.m == "Slate" && h.g != "p" ? "batu" : STY[h.y] || "kulit", col, h.y == 15 ? 0.1 : 0, {}, h.id.startsWith("Jangkar_") && h.y == 3 && h.j != "kelopak" ? h.at : null);
   };
   // pantulan dari langit
@@ -393,5 +420,5 @@ vec2 o=clamp(u-g/vec2(asp,1.),0.001,.999);vec3 x=texture2D(t,o).rgb;if(!(x.r+x.g
     fin.uniforms.ex.value = ex;
     pass(fin, null);
   };
-  return { skin, unpack, matOf, setEnv, sea, size, halus, render, gel: fin.uniforms.gel.value };
+  return { skin, unpack, matOf, setEnv, sea, size, halus, render, waktu, gel: fin.uniforms.gel.value };
 };

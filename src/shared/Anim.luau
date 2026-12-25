@@ -308,7 +308,98 @@ local function hornSpent(t: number): Pose
 	}
 end
 
+---------------------------------------------------------------- hantu pelaut
+local function ghostFloat(t: number): Pose
+	local w = t * TAU / 2.4
+	return {
+		akar = { 0, 0.55 + sin(w) * 0.28, 0, sin(w) * 0.05, 0, 0 },
+		badan = { 0, 0, 0, 0, sin(w) * 0.07, -0.1, 1 },
+		kepala = { 0, 0, 0, 0, -sin(w) * 0.1, 0.1 + sin(w * 2) * 0.05 },
+		ekor = { 0, 0, 0, 0, sin(w - 0.6) * 0.25, sin(w * 2) * 0.08 },
+		ekor2 = { 0, 0, 0, 0, sin(w - 1.4) * 0.45, sin(w * 2 - 0.8) * 0.16 },
+		lengan1 = { 0, 0, 0, 0, 0, 0.35 + sin(w) * 0.14 },
+		tangan1 = { 0, 0, 0, 0, 0, 0.2 + sin(w * 2) * 0.12 },
+		lengan2 = { 0, 0, 0, 0, 0, 0.12 - sin(w) * 0.08 },
+		jangkar = { 0, 0, 0, sin(w - 0.5) * 0.12, 0, sin(w * 2 - 0.5) * 0.14 },
+	}
+end
+-- mengayun jangkar dari belakang ke atas, lalu menghantam
+local function ghostHit(t: number): Pose
+	local up, down = pulse(t, 0, 0.5, 0.66), pulse(t, 0.54, 0.7, 1.08)
+	local pose = ghostFloat(0)
+	pose.akar = { down * 0.7 - up * 0.3, 0.55 + up * 0.35 - down * 0.2, 0, 0, 0, 0 }
+	pose.badan = { 0, 0, 0, 0, up * 0.35 - down * 0.35, -0.1 + up * 0.22 - down * 0.32, 1 }
+	pose.kepala = { 0, 0, 0, 0, -up * 0.25 + down * 0.25, 0.1 + up * 0.1 + down * 0.2 }
+	pose.lengan2 = { 0, 0, 0, 0, 0, 0.12 + up * 2.5 + down * 0.75 }
+	pose.tangan2 = { 0, 0, 0, 0, 0, up * 0.5 + down * 0.3 }
+	pose.jangkar[6] += up * 0.7 - down * 0.5
+	return pose
+end
+local function ghostRise(t: number): Pose
+	local k = smooth(t, 0, 0.85)
+	local pose = ghostFloat(t)
+	pose.akar[2] -= (1 - k) * 5
+	pose.akar[5] = (1 - k) * 3
+	pose.badan[7] = 0.35 + k * 0.65
+	return pose
+end
+-- tersentak, lalu tersedot ke atas seperti asap
+local function ghostDie(t: number): Pose
+	local jolt, gone = pulse(t, 0, 0.12, 0.35), smooth(t, 0.2, 0.95)
+	local pose = ghostFloat(0)
+	pose.akar = { -jolt * 0.8, 0.55 + gone * 5, 0, 0, gone * 5, jolt * 0.4 }
+	pose.badan = { 0, 0, 0, 0, 0, 0.3 * jolt, 1 - gone * 0.95 }
+	pose.lengan1[6] += 1.6 * smooth(t, 0, 0.25)
+	pose.lengan2[6] += 1.6 * smooth(t, 0, 0.25)
+	return pose
+end
+
+---------------------------------------------------------------- ubur listrik
+local TENTACLES = { -0.5, 0.5, -1.55, 1.55, -2.6, 2.6 }
+-- lift[i] = seberapa tinggi tentakel terangkat ke luar
+local function jelly(w: number, lift: (number) -> number): Pose
+	local breathe = sin(w)
+	local pose: Pose = {
+		badan = { 0, breathe * 0.12, 0, 0, 0, 0 },
+		kubah = { 0, breathe * 0.08, 0, 0, 0, 0, 1 + breathe * 0.035 },
+		alis = { 0, 0, 0, 0, 0, 0 },
+	}
+	for i, a in TENTACLES do
+		local k = lift(i) + sin(w - i * 0.8) * 0.13
+		pose["tentakel" .. i] = { 0, 0, 0, -sin(a) * k, 0, cos(a) * k }
+	end
+	return pose
+end
+local function jellyIdle(t: number): Pose
+	return jelly(t * TAU / 2.6, function()
+		return 0.1
+	end)
+end
+local function jellyZap(t: number): Pose
+	-- sambaran keluar tepat di awal: dua tentakel depan melecut ke atas
+	local whip = smooth(t, 0, 0.07) * (1 - smooth(t, 0.3, 0.7))
+	local pose = jelly(t * TAU / 2.6, function(i)
+		return 0.1 + whip * (if i <= 2 then 1.75 else 0.45)
+	end)
+	local shake = sin(t * 90) * whip
+	pose.badan[1], pose.badan[2] = -whip * 0.3, pose.badan[2] - whip * 0.25
+	pose.kubah = { 0, whip * 0.15, shake * 0.05, 0, shake * 0.03, -whip * 0.12, 1 + whip * 0.1 }
+	pose.alis = { 0, -whip * 0.12, 0, 0, 0, 0 }
+	return pose
+end
+
 Anim.CLIPS = {
+	Hantu = {
+		diam = { length = 2.4, loop = true, pose = ghostFloat },
+		serang = { length = 1.2, loop = true, pose = ghostHit },
+		muncul = { length = 0.95, loop = false, pose = ghostRise },
+		mati = { length = 0.95, loop = false, pose = ghostDie },
+	},
+	Setrum = {
+		diam = { length = 2.6, loop = true, pose = jellyIdle },
+		aksi = { length = 0.75, loop = false, pose = jellyZap },
+		muncul = { length = 0.5, loop = false, pose = landing(jellyIdle) },
+	},
 	Landak = {
 		diam = { length = 2, loop = true, pose = mineSleep },
 		siap = { length = 1.2, loop = true, pose = mineReady },

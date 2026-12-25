@@ -5,7 +5,7 @@
 #include <string.h>
 typedef struct { float p[3], r[9], h[3]; int shape, style; float seed, round, blend; } Prim; // h = setengah ukuran; r = baris-baris matriks putar
 enum { KOTAK, BOLA, TABUNG };
-enum { HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING };
+enum { HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU };
 static inline float mx(float a,float b){return a>b?a:b;} static inline float mn(float a,float b){return a<b?a:b;}
 static inline float cl(float x,float a,float b){return x<a?a:x>b?b:x;}
 static inline unsigned hs(int x,int y,int z){unsigned h=x*374761393u+y*668265263u+z*2147483647u;h=(h^(h>>13))*1274126177u;return h^(h>>16);}

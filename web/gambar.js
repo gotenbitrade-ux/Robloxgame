@@ -940,6 +940,46 @@ function langkahKerikil(dt) {
 }
 export function gigit(p, kuat = 1) { boom.debuBatu(p, kuat); pecahan(p, Math.round(7 * kuat), 0.42 + 0.1 * kuat, 0.35, 8 + kuat * 1.5); }
 export function runtuh(p) { const q = p.clone(); q.y += 2.6; boom.debuBatu(q, 3.4, 1.7); pecahan(q, 34, 1.25, 1.6, 8); }
+// Sambaran listrik: garis patah yang bergetar melewati titik-titik `jalan`, dengan cabang kecil dan percikan di tiap sasaran.
+let petir = [];
+const INTI = RGB([255, 246, 190]).multiplyScalar(2.6), TEPI = RGB([255, 196, 60]).multiplyScalar(1.7), arahB = new T.Vector3(), putar = new T.Quaternion(), sumbuX = new T.Vector3(1, 0, 0);
+export function sambar(jalan) {
+  petir.push({ jalan, t: 0 });
+  jalan.slice(1).forEach((p, i) => late.push({ t: i * 0.05, f: () => boom.percik(p, mutu > 1 ? 6 : 12, 1.7) }));
+}
+function ruas(a, b, tebal, c) {
+  const q = pool("kotak", "neon");
+  if (q.count >= q.instanceMatrix.count) return;
+  arahB.subVectors(b, a);
+  const l = arahB.length();
+  if (l < 1e-3) return;
+  tmp.compose(new T.Vector3().addVectors(a, b).multiplyScalar(0.5), putar.setFromUnitVectors(sumbuX, arahB.multiplyScalar(1 / l)), new T.Vector3(l + tebal * 0.4, tebal, tebal));
+  q.setMatrixAt(q.count, tmp);
+  q.setColorAt(q.count++, c);
+}
+function langkahPetir(dt) {
+  petir = petir.filter((s) => {
+    s.t += dt;
+    const k = 1 - s.t / 0.34;
+    if (k <= 0) return false;
+    if (!reda && Math.random() < 0.12) return true; // berkedip
+    for (let i = 1; i < s.jalan.length; i++) {
+      if (s.t < (i - 1) * 0.05) break;
+      const a = s.jalan[i - 1], b = s.jalan[i], n = Math.max(4, Math.round(a.distanceTo(b) / 1.5));
+      let lama = a;
+      for (let j = 1; j <= n; j++) {
+        const u = j / n, g = j == n ? 0 : 0.75, p = new T.Vector3().lerpVectors(a, b, u);
+        p.x += ac(-g, g); p.y += ac(-g, g) + (i > 1 ? 2.2 * Math.sin(u * Math.PI) : 0); p.z += ac(-g, g);
+        ruas(lama, p, 0.2 * k + 0.04, TEPI); ruas(lama, p, 0.12 * k + 0.05, INTI);
+        if (j < n && Math.random() < 0.3) ruas(p, new T.Vector3(p.x + ac(-1.4, 1.4), p.y + ac(-1.2, 1.4), p.z + ac(-1.4, 1.4)), 0.1 * k + 0.03, TEPI);
+        lama = p;
+      }
+      glow(b, 6 * k);
+    }
+    return true;
+  });
+}
+const reda = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const BESI = RGB([58, 54, 56]);
 function peluru(p) {
   const q = pool("bola", "logam");
@@ -950,6 +990,7 @@ function peluru(p) {
 export function stepFx(dt) {
   boom.langkah(dt);
   langkahKerikil(dt);
+  langkahPetir(dt);
   api.langkah(dt, glow);
   sweeps = sweeps.filter((w) => {
     w.x += 72 * dt;
@@ -1019,6 +1060,7 @@ export const clearFx = () => {
   late = [];
   boom.bersih();
   kerikil = [];
+  petir = [];
   api.bersih();
 };
 
@@ -1046,7 +1088,15 @@ export function tandai(petak) {
   });
   tanda.instanceMatrix.needsUpdate = true;
 }
-export function sorotPetak(l, c) {
+// petak yang terjangkau tembakan dari (l, c)
+const jangkau = new T.InstancedMesh(tanda.geometry, new T.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.3, depthWrite: false }), 12);
+jangkau.frustumCulled = false;
+jangkau.count = 0;
+S.add(jangkau);
+export function sorotPetak(l, c, sejauh = 0) {
+  jangkau.count = 0;
+  if (l && sejauh) for (let x = c + 1; x <= Math.min(9, c + sejauh); x++) { const p = at(l, x); jangkau.setMatrixAt(jangkau.count++, mat(p.x, 1.16, p.z)); }
+  jangkau.instanceMatrix.needsUpdate = true;
   sorot.visible = !!l;
   if (l) {
     const p = at(l, c);
@@ -1135,6 +1185,7 @@ export function mulaiBingkai(dt) {
   beam.rotation.y = G.time * 0.35;
   sky.material.uniforms.tm.value = G.time;
   sea.material.userData.t.value = G.time;
+  HQ.waktu.value = G.time;
   weather(dt);
   storm(dt);
   wx.visible = G.papan && !!G.D.maps[G.map].cuaca;
@@ -1216,8 +1267,8 @@ export function potret(kinds, warna) {
     if (k == "Landak") a.base = a.clip = "siap";
     draw(k, mat(0, 0, 0), sample(k, a.clip, 0));
     kirimPool();
-    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : 3,
-      d = k == "Landak" ? 14 : 17;
+    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : k == "Setrum" ? 3.9 : 3,
+      d = k == "Landak" ? 14 : k == "Setrum" ? 20 : 17;
     c.position.set(d * 0.62, t + d * 0.3, d * 0.74);
     c.lookAt(0, t, 0);
     sun.shadow.needsUpdate = true;

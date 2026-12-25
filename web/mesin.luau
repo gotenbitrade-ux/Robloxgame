@@ -56,7 +56,7 @@ function Mesin.keadaan(): string
 	return text({
 		units = units, enemies = enemies, events = sim:takeEvents(), horns = sim.horns,
 		wave = sim.wave, waves = #Config.WAVES, phase = sim.phase, timer = math.ceil(sim.timer),
-		core = sim.coreHp, coreMax = Config.CORE_HP, bara = sim.players[ME] or 0, sisa = #sim.queue,
+		core = sim.coreHp, coreMax = Config.CORE_HP, bara = sim.players[ME] or 0, sisa = #sim.queue, bintang = sim:stars(),
 	})
 end
 
@@ -90,13 +90,13 @@ function Mesin.daftar(): string
 	local list = {}
 	for _, kind in Config.UNIT_ORDER do
 		local d = Config.UNITS[kind]
-		table.insert(list, { kind = kind, name = d.name, cost = d.cost, info = d.info })
+		table.insert(list, { kind = kind, name = d.name, cost = d.cost, info = d.info, unlock = d.unlock, range = d.range })
 	end
 	local foes = {}
 	for kind, d in Config.ENEMIES do
 		table.insert(foes, { kind = kind, name = d.name })
 	end
-	return text({ penjaga = list, musuh = foes, gelombang = #Config.WAVES })
+	return text({ penjaga = list, musuh = foes, gelombang = #Config.WAVES, terompet = Config.STAR_HORNS })
 end
 
 return Mesin

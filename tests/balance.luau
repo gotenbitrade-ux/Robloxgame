@@ -53,6 +53,25 @@ do -- Terompet Kabut
 	wait(b, 4); check(b.coreHp < Config.CORE_HP and not b.enemies[boss.id], "bos tetap bisa menembus")
 end
 
+-- jarak tembak, sambaran berantai, hantu, dan bintang
+do
+	local far, foe = duel("Ubur", 9)
+	far:place("a", "Meriam", 1, 2); wait(far, 1.5)
+	check(foe.hp == foe.maxHp, "meriam tidak boleh menembak sampai ujung")
+	foe.x = 5; wait(far, 1.5); check(foe.hp < foe.maxHp, "meriam menembak dalam jaraknya")
+	local z, first = duel("Ubur", 4)
+	z:_spawn("Ubur", 2, 4.5); z:_spawn("Ubur", 3, 5); z:_spawn("Ubur", 5, 9)
+	z:place("a", "Setrum", 1, 2); wait(z, 1.4)
+	local hurt = 0
+	for _, e in z.enemies do if e.hp < e.maxHp then hurt += 1 end end
+	check(first.hp < first.maxHp and hurt == 3, "sambaran mengenai tiga musuh, bukan " .. hurt)
+	local g, ghost = duel("Hantu", 5)
+	g:place("a", "Jangkar", 1, 4); g:place("a", "Tungku", 1, 2); wait(g, 10.5)
+	check(ghost.x < 3 and ghost.x > 2 and ghost.biting, "hantu tembus batu, tertahan penjaga lain")
+	local w = Sim.new(Config); check(w:stars() == 0, "belum menang")
+	w.phase = "win"; check(w:stars() == 3, "tiga bintang"); w.horns[1] = false; w.horns[2] = false; check(w:stars() == 2, "dua"); w.coreHp = 90; check(w:stars() == 1, "satu")
+end
+
 local function run(seed, bot, players, map)
 	math.randomseed(seed)
 	local s = Sim.new(Config)
@@ -64,7 +83,7 @@ local function run(seed, bot, players, map)
 		if think >= 1 then think = 0; for p = 1, players do bot(s, p) end end
 	end
 	check(s:isOver(), "ronde tidak selesai")
-	return s.phase, s.wave, s.coreHp, t
+	return s.phase, s.wave, s.coreHp, t, s:stars()
 end
 
 local function at(s, l, c) return s.grid[l * 100 + c] end
@@ -114,13 +133,13 @@ end
 for _, map in { "Teras", "Kapal", "Gua", "Kota", "Beku", "Dermaga" } do
 	local out = {}
 	for _, case in { { "cerdas", smart }, { "sedang", medium }, { "asal", casual } } do
-		local wins, hp = 0, 0
+		local wins, hp, star = 0, 0, { 0, 0, 0 }
 		for seed = 1, 40 do
-			local phase, _, core = run(seed, case[2], 1, map)
+			local phase, _, core, _, stars = run(seed, case[2], 1, map)
 			if phase == "win" then wins += 1 end
-			hp += core
+			hp += core; if phase == "win" then star[stars] += 1 end
 		end
-		table.insert(out, string.format("%s %2d/40 (HP %3.0f)", case[1], wins, hp / 40))
+		table.insert(out, string.format("%s %2d/40 (HP %3.0f, bintang %s)", case[1], wins, hp / 40, table.concat(star, "/")))
 		if case[1] == "cerdas" then check(wins >= 30, map .. " harus bisa dimenangkan pemain yang rapi") end
 	end
 	print(string.format("%-8s x%.1f  %s", map, Config.MAP_HP[map], table.concat(out, "  ")))

@@ -118,6 +118,50 @@ local function saveBest(player: Player, wave: number)
 	end
 end
 
+-- bintang terbaik tiap peta: atribut "Bintang_<peta>" pada pemain, terbaca juga oleh kliennya
+local gotStars, starStore = pcall(function()
+	return DataStoreService:GetDataStore("Bintang_v1")
+end)
+local function starsOf(player: Player, map: string): number
+	return tonumber(player:GetAttribute("Bintang_" .. map)) or 0
+end
+local function saveStars(player: Player, map: string, stars: number)
+	if stars <= starsOf(player, map) then
+		return
+	end
+	player:SetAttribute("Bintang_" .. map, stars)
+	if gotStars then
+		task.spawn(function()
+			local ok, err = pcall(function()
+				starStore:UpdateAsync("p" .. player.UserId, function(old)
+					local all = if type(old) == "table" then old else {}
+					all[map] = math.max(tonumber(all[map]) or 0, stars)
+					return all
+				end)
+			end)
+			if not ok then
+				warn("Bintang gagal disimpan:", err)
+			end
+		end)
+	end
+end
+local function loadStars(player: Player)
+	if not gotStars then
+		return
+	end
+	local ok, all = pcall(function()
+		return starStore:GetAsync("p" .. player.UserId)
+	end)
+	if ok and type(all) == "table" then
+		for _, map in Peta.ORDER do
+			local n = tonumber(all[map]) or 0
+			if n > starsOf(player, map) then
+				player:SetAttribute("Bintang_" .. map, n)
+			end
+		end
+	end
+end
+
 local function onJoin(player: Player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -126,6 +170,7 @@ local function onJoin(player: Player)
 	best.Parent = stats
 	stats.Parent = player
 	sim:addPlayer(player)
+	task.spawn(loadStars, player)
 	if gotStore then
 		local ok, value = pcall(function()
 			return store:GetAsync("p" .. player.UserId)
@@ -158,7 +203,12 @@ actionEvent.OnServerEvent:Connect(function(player, action, lane, col, kind)
 	lastAction[player] = now
 	local ok, message = false, "Tidak bisa"
 	if action == "pasang" then
-		ok, message = sim:place(player, kind, lane, col)
+		local def = if type(kind) == "string" then Config.UNITS[kind] else nil
+		if def and def.unlock and starsOf(player, def.unlock) < 1 then
+			message = "Menangkan " .. Peta.LIST[def.unlock].name .. " untuk membuka " .. def.name
+		else
+			ok, message = sim:place(player, kind, lane, col)
+		end
 	elseif action == "naik" then
 		ok, message = sim:upgrade(player, lane, col)
 	elseif action == "peta" then
@@ -214,6 +264,7 @@ local function broadcast()
 			wave = sim.wave,
 			waves = #Config.WAVES,
 			phase = sim.phase,
+			stars = sim:stars(),
 			timer = math.ceil(sim.timer),
 			core = sim.coreHp,
 			bara = sim.players[player] or 0,
@@ -246,6 +297,9 @@ RunService.Heartbeat:Connect(function(dt)
 				local cleared = if sim.phase == "win" then sim.wave else sim.wave - 1
 				for _, player in Players:GetPlayers() do
 					saveBest(player, cleared)
+					if sim.phase == "win" then
+						saveStars(player, mapId, sim:stars())
+					end
 				end
 			end
 			resultTimer += TICK

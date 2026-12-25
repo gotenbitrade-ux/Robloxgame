@@ -7,8 +7,8 @@ const state = await LuauState.createAsync({});
 const mesin = (await state.loadstring(rules(), "aturan", true)())[0];
 const minta = async (nama, ...isi) => JSON.parse((await mesin[nama](...isi))[0]);
 const { penjaga, musuh } = await minta("daftar");
-assert.equal(penjaga.length, 6);
-assert.equal(musuh.length, 4);
+assert.equal(penjaga.length, 7);
+assert.equal(musuh.length, 5);
 const harga = Object.fromEntries(penjaga.map((d) => [d.kind, d.cost]));
 
 // bot: lentera di dua kolom belakang, meriam, lalu batu; naik level bila kaya

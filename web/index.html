@@ -47,7 +47,7 @@ button:disabled{opacity:.5;cursor:default}
 #pilihan button{padding:6px 8px}
 #bongkar{background:#6a3140}
 
-#kartu{position:fixed;left:0;right:0;bottom:0;background:var(--deep);padding:8px calc(8px + var(--ar)) calc(8px + var(--ab)) calc(8px + var(--al));display:grid;grid-template-columns:repeat(6,minmax(0,112px));gap:7px;justify-content:center}
+#kartu{position:fixed;left:0;right:0;bottom:0;background:var(--deep);padding:8px calc(8px + var(--ar)) calc(8px + var(--ab)) calc(8px + var(--al));display:grid;grid-template-columns:repeat(7,minmax(0,112px));gap:7px;justify-content:center}
 #kartu button{position:relative;min-height:0;padding:0;border-radius:11px;background:var(--mid);overflow:hidden;display:grid;touch-action:none;line-height:1}
 #kartu img{width:100%;aspect-ratio:1;object-fit:cover;display:block;pointer-events:none}
 #kartu span{padding:5px 2px 0;font-size:12.5px;line-height:1.1;height:31px;display:grid;place-items:center}
@@ -56,6 +56,18 @@ button:disabled{opacity:.5;cursor:default}
 #kartu [aria-pressed=true] b{color:#2a1a08}
 #kartu .kurang img{filter:grayscale(.8) brightness(.6)}
 #kartu .kurang b{color:#a9b3cf}
+#kartu .kunci img{filter:grayscale(1) brightness(.35)}
+#kartu .kunci b{font:800 11px/19px Nunito,sans-serif;color:var(--dim)}
+#kartu .kunci span{color:var(--dim)}
+#peta small{display:block;font-size:14px;letter-spacing:2px;color:var(--sun);margin-top:2px}
+#peta [aria-pressed=true] small{color:#6b3a00}
+#akhirBintang{display:flex;gap:10px;font-size:62px;line-height:1}
+#akhirBintang i{font-style:normal;color:#3d4a75}
+#akhirBintang .dapat{color:var(--sun);animation:bintang .4s cubic-bezier(.2,1.8,.5,1) both}
+@keyframes bintang{from{transform:scale(0) rotate(-40deg)}}
+#akhirHadiah{display:flex;gap:12px;align-items:center;text-align:left;background:var(--deep);border-radius:12px;padding:10px 16px 10px 10px}
+#akhirHadiah img{width:72px;height:72px;border-radius:9px}
+#akhirHadiah b{color:var(--sun)}
 
 .layar{position:fixed;inset:0;display:grid;padding:calc(20px + var(--at)) calc(20px + var(--ar)) calc(20px + var(--ab)) calc(20px + var(--al));overflow:auto}
 #menu{align-content:space-between;justify-items:center;text-align:center;background:linear-gradient(#101a3ab0,#101a3a00 38%,#101a3a00 48%,#101a3ae6)}
@@ -91,10 +103,10 @@ button:disabled{opacity:.5;cursor:default}
 #muat h1{font-size:clamp(38px,9vw,64px)}
 #muat div{width:min(280px,70vw);height:10px;border-radius:5px;background:#0f1730;overflow:hidden}
 #muat i{display:block;height:100%;width:6%;background:var(--sun);transition:width .4s}
-@media(max-width:560px){#tengah{order:3;flex:1 0 100%;max-width:none}#atas{flex-wrap:wrap}#atas .sela{flex:1}#sudut{top:calc(112px + var(--at))}#pesan{top:calc(116px + var(--at))}#kartu{gap:5px}#kartu span{font-size:11px;padding-inline:0}#kartu b{font-size:18px}}
+@media(max-width:560px){#tengah{order:3;flex:1 0 100%;max-width:none}#atas{flex-wrap:wrap}#atas .sela{flex:1}#sudut{top:calc(112px + var(--at))}#pesan{top:calc(116px + var(--at))}#kartu{gap:4px;padding-inline:5px}#kartu span{font-size:10px;letter-spacing:-.2px;padding-inline:0}#kartu b{font-size:18px}}
 @media(min-width:561px){#atas .sela{display:none}}
-@media(max-height:520px){#kartu{grid-template-columns:repeat(6,minmax(0,124px));padding-top:6px;padding-bottom:calc(6px + var(--ab))}#kartu button{grid-template-columns:44px 1fr;grid-template-rows:auto auto;align-items:center}#kartu img{grid-row:1/3;height:52px;aspect-ratio:auto}#kartu span{height:auto;padding:5px 3px 0}#kartu b{padding:2px 0 5px}#menu h1{font-size:40px}#menu{padding-top:12px;padding-bottom:12px}#menu section{gap:8px}#menu .utama{min-height:46px}#galInfo{display:none}#galeri{padding-top:6px;padding-bottom:calc(6px + var(--ab));gap:4px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-height:520px){#kartu{grid-template-columns:repeat(7,minmax(0,124px));padding-top:6px;padding-bottom:calc(6px + var(--ab))}#kartu button{grid-template-columns:44px 1fr;grid-template-rows:auto auto;align-items:center}#kartu img{grid-row:1/3;height:52px;aspect-ratio:auto}#kartu span{height:auto;padding:5px 3px 0}#kartu b{padding:2px 0 5px}#menu h1{font-size:40px}#menu{padding-top:12px;padding-bottom:12px}#menu section{gap:8px}#menu .utama{min-height:46px}#galInfo{display:none}#galeri{padding-top:6px;padding-bottom:calc(6px + var(--ab));gap:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -119,7 +131,7 @@ button:disabled{opacity:.5;cursor:default}
 <p id="seru" class="besar" hidden></p>
 
 <div id="jeda" class="layar" hidden><h2>Jeda</h2><button id="lanjut" class="utama">Lanjutkan</button><div class="baris"><button id="ulang">Mulai lagi</button><button id="keMenu">Ke menu</button></div><div class="baris"><button id="jedaPanduan">Cara bermain</button><button class="bunyi" aria-pressed="true">Suara: nyala</button><button class="grafis">Grafis: Otomatis</button></div></div>
-<div id="akhir" class="layar" hidden><h2 id="akhirJudul"></h2><p id="akhirIsi"></p><button id="akhirUtama" class="utama"></button><div class="baris"><button id="akhirUlang">Ulangi map ini</button><button id="akhirMenu">Ke menu</button></div></div>
+<div id="akhir" class="layar" hidden><h2 id="akhirJudul"></h2><div id="akhirBintang" role="img" hidden></div><p id="akhirIsi"></p><div id="akhirHadiah" hidden></div><button id="akhirUtama" class="utama"></button><div class="baris"><button id="akhirUlang">Ulangi map ini</button><button id="akhirMenu">Ke menu</button></div></div>
 <div id="menu" class="layar" hidden>
   <header><h1>Mercusuar Terakhir</h1><p id="rekor"></p></header>
   <section><div id="peta" role="group" aria-label="Pilih map"></div><div class="baris"><button id="mulai" class="utama">Mulai bermain</button></div><div class="baris"><button id="kePanduan">Cara bermain</button><button id="keGaleri">Lihat karakter</button><button class="bunyi" aria-pressed="true">Suara: nyala</button><button class="grafis">Grafis: Otomatis</button></div></section>
@@ -128,10 +140,10 @@ button:disabled{opacity:.5;cursor:default}
   <h2>Cara bermain</h2>
   <ol>
     <li>Pasang <b>Lentera</b> di dekat mercusuar. Lentera menghasilkan Bara untuk membeli penjaga lain.</li>
-    <li>Pasang <b>Kepiting Meriam</b> di tiap jalur. Meriam hanya menembak lurus di jalurnya sendiri.</li>
+    <li>Pasang <b>Kepiting Meriam</b> di tiap jalur. Meriam hanya menembak lurus di jalurnya sendiri, sejauh 4 petak.</li>
     <li>Ketuk penjaga yang sudah terpasang untuk menaikkan level atau membongkarnya.</li>
     <li>Tiap jalur punya satu <b>Terompet Kabut</b> yang menyapu musuh satu kali. Setelah itu, musuh yang lolos melukai mercusuar.</li>
-    <li>Tahan semua gelombang. Map berikutnya punya musuh yang lebih kuat.</li>
+    <li>Tahan semua gelombang untuk menang. Mercusuar yang tidak terluka memberi 2 bintang, dan 3 bintang bila paling banyak satu Terompet Kabut terpakai.</li>
   </ol>
   <ul id="panIsi"></ul>
   <p>Geser layar untuk memutar kamera, cubit untuk mendekat.</p>

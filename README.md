@@ -5,15 +5,18 @@ Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pema
 | Penjaga | Bara | Fungsi |
 | --- | --- | --- |
 | Lentera | 50 | Menghasilkan Bara |
-| Kepiting Meriam | 100 | Menembak lurus di jalurnya |
+| Kepiting Meriam | 100 | Menembak lurus di jalurnya sejauh 4 petak |
 | Genderang | 125 | Memukul dan melambatkan 3 jalur |
 | Landak Laut | 25 | Ranjau: terkubur 10 detik, lalu meledak saat musuh mendekat |
 | Batu Kantuk | 60 | Penghalang kuat |
 | Buntal Petasan | 150 | Meledak sekali di area luas |
+| Ubur Listrik | 175 | Sambaran melompat ke 3 musuh; terbuka setelah menang di Kapal Karam |
 
 Penjaga (selain Landak Laut dan Buntal Petasan) bisa dinaikkan sampai level 3 atau dibongkar.
 
-Peta: Teras Karang, Kapal Karam, Gua Kristal, Kota Tenggelam, Teluk Beku, dan Dermaga Kayu. Ganti lewat tombol Map sebelum memasang penjaga; setelah menang, game pindah ke peta berikutnya. Nyawa musuh naik di tiap peta (`Config.MAP_HP`).
+Peta: Teras Karang, Kapal Karam, Gua Kristal, Kota Tenggelam, Teluk Beku, dan Dermaga Kayu. Ganti lewat tombol Map sebelum memasang penjaga; setelah menang, game pindah ke peta berikutnya. Nyawa musuh naik di tiap peta (`Config.MAP_HP`), dan `Config.MAP_FOES` memberi musuh khas (Hantu Pelaut di Kapal Karam, tembus Batu Kantuk).
+
+Bintang: menang = 1, mercusuar tidak terluka = 2, dan paling banyak satu Terompet Kabut terpakai = 3.
 
 Kamera: geser layar untuk memutar 360°, cubit atau roda tetikus untuk mendekat, dan tombol kiri untuk sudut siap pakai.
 

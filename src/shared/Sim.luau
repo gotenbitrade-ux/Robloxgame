@@ -33,6 +33,7 @@ function Sim.new(config: any, seed: number?)
 	end
 	self.sweeps = {} :: { { lane: number, x: number, hit: { [number]: boolean } } }
 	self.toughness = 1 -- pengali nyawa musuh, lihat setMap
+	self.map = ""
 	self.wave = 0
 	self.phase = "prep" -- prep | wave | win | lose
 	self.timer = config.FIRST_PREP
@@ -79,6 +80,24 @@ end
 -- peta yang lebih jauh musuhnya lebih tebal
 function Sim.setMap(self: SimT, id: string)
 	self.toughness = self.config.MAP_HP[id] or 1
+	self.map = id
+end
+
+-- 0 sampai 3 bintang untuk pertandingan ini
+function Sim.stars(self: SimT): number
+	if self.phase ~= "win" then
+		return 0
+	end
+	local used = 0
+	for _, ready in self.horns do
+		if not ready then
+			used += 1
+		end
+	end
+	if self.coreHp < self.config.CORE_HP then
+		return 1
+	end
+	return if used <= self.config.STAR_HORNS then 3 else 2
 end
 
 function Sim.removePlayer(self: SimT, pid: any)
@@ -230,6 +249,11 @@ function Sim._startWave(self: SimT)
 			table.insert(queue, kind)
 		end
 	end
+	for kind, counts in self.config.MAP_FOES[self.map] or {} do
+		for _ = 1, counts[self.wave] or 0 do
+			table.insert(queue, kind)
+		end
+	end
 	for i = #queue, 2, -1 do
 		local j = self:_int(1, i)
 		queue[i], queue[j] = queue[j], queue[i]
@@ -282,7 +306,7 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 	elseif unit.kind == "Meriam" then
 		local target: Enemy? = nil
 		for _, enemy in self.enemies do
-			if enemy.lane == unit.lane and enemy.x >= unit.col - 0.3 and enemy.x <= self.config.COLS + 0.9 then
+			if enemy.lane == unit.lane and enemy.x >= unit.col - 0.3 and enemy.x <= unit.col + def.range + 0.5 then
 				if not target or enemy.x < target.x then
 					target = enemy
 				end
@@ -294,6 +318,46 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 			self:_hurt(target, def.damage * power)
 		else
 			unit.timer = 0
+		end
+	elseif unit.kind == "Setrum" then
+		-- sasaran pertama di jalurnya sendiri, lalu melompat ke musuh terdekat yang belum tersambar
+		local target: Enemy? = nil
+		for _, enemy in self.enemies do
+			if enemy.lane == unit.lane and enemy.x >= unit.col - 0.3 and enemy.x <= unit.col + def.range + 0.5 then
+				if not target or enemy.x < target.x then
+					target = enemy
+				end
+			end
+		end
+		if not target then
+			unit.timer = 0
+			return
+		end
+		unit.timer = def.every
+		local chain: { Enemy }, struck: { [number]: boolean } = { target }, { [target.id] = true }
+		for _ = 1, def.jumps do
+			local last, best, near = chain[#chain], nil :: Enemy?, def.jump
+			for _, enemy in self.enemies do
+				local far = math.sqrt((enemy.x - last.x) ^ 2 + (enemy.lane - last.lane) ^ 2)
+				if not struck[enemy.id] and far <= near then
+					best, near = enemy, far
+				end
+			end
+			if not best then
+				break
+			end
+			struck[best.id] = true
+			table.insert(chain, best)
+		end
+		local path = {}
+		for _, enemy in chain do
+			table.insert(path, { enemy.lane, enemy.x })
+		end
+		self:_emit({ t = "sambar", lane = unit.lane, x = unit.col, path = path })
+		local damage = def.damage * power
+		for _, enemy in chain do
+			self:_hurt(enemy, damage)
+			damage *= def.fade
 		end
 	elseif unit.kind == "Genderang" or unit.kind == "KembangApi" then
 		local hits: { Enemy } = {}
@@ -346,7 +410,7 @@ function Sim._stepEnemy(self: SimT, enemy: Enemy, dt: number)
 	local blocker: Unit? = nil
 	for col = self.config.COLS, 1, -1 do
 		local unit = self.grid[key(enemy.lane, col)]
-		if unit and enemy.x >= col - 0.3 and enemy.x <= col + 0.6 then
+		if unit and unit.kind ~= def.phases and enemy.x >= col - 0.3 and enemy.x <= col + 0.6 then
 			blocker = unit
 			break
 		end

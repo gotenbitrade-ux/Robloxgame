@@ -20,9 +20,12 @@ if (!simpanan.v) {
   for (const k in simpanan.rekor) { if (simpanan.rekor[k] > 10) simpanan.rekor[k] = MENANG; else delete simpanan.rekor[k]; }
   simpanan.v = 2;
 }
+simpanan.bintang ||= {}; // bintang terbaik per map
+for (const k in simpanan.rekor) if (simpanan.rekor[k] == MENANG) simpanan.bintang[k] ||= 1; // menang sebelum ada bintang
 const simpan = () => { try { localStorage.setItem("mercusuar", JSON.stringify(simpanan)); } catch {} };
 
 /* ---------- keadaan ---------- */
+let foto = {}; // gambar kartu
 let mesin, daftar, papan = null; // papan = keadaan terakhir dari aturan
 let layar = "muat"; // muat | menu | main | jeda | akhir | galeri | panduan
 let laju = 1, sisa = 0, sibuk = false, ronde = 0;
@@ -72,7 +75,7 @@ function aturKamera(dt) {
   if (kam.putar) kam.yaw += 14 * dt;
   if (G.papan && v.follow && terdepan) kam.fokus.copy(terdepan).add(V([0, 3, 0]));
   let jarak;
-  if (!G.papan) jarak = Math.max(9 / tan, 7 / (tan * aspek)) * (galeri.k == "Gurita" ? 1.5 : 1);
+  if (!G.papan) jarak = Math.max(9 / tan, 7 / (tan * aspek)) * ({ Gurita: 1.5, Hantu: 1.25, Setrum: 1.2 }[galeri.k] || 1);
   else if (v.tegak) jarak = Math.max(31 / (tan * aspek), 58 / tan / 1.6) + 3;
   else if (v.distance) jarak = v.distance * Math.max(1, (v.wide || 0.9) / aspek);
   else jarak = Math.max(56 / tan / 1.75, 47 / (tan * aspek));
@@ -155,6 +158,7 @@ function terapkan(s) {
     const tuju = at(jalur, x);
     let e = musuh.get(id);
     if (!e && k == "Gurita") S.bunyi("bos", 0.4);
+    if (!e && k == "Hantu") S.bunyi("hantu", 0.4);
     if (!e) musuh.set(id, (e = { k, a: P.newA(k), pos: tuju.clone(), hp, kaget: 0 }));
     if (hp < e.hp) e.kaget = 1;
     e.tuju = tuju; e.hp = hp;
@@ -188,6 +192,12 @@ function kejadian(e) {
       P.shoot(m, sasaran);
       break;
     }
+    case "sambar": {
+      if (u) P.play(u.a, "aksi");
+      const awal = u ? u.pos.clone().add(V(P.rigs.ringan.Setrum.muzzle)) : titik(p, 2, 2, 0);
+      P.sambar([awal, ...e.path.map(([l, x]) => titik(at(l, x), -0.6, 3.6, 0))]);
+      break;
+    }
     case "gema": P.gema(p, 24, [120, 200, 214]); break;
     case "ledak": P.sparks("ledak", p); break;
     case "bara":
@@ -213,6 +223,10 @@ function kejadian(e) {
     case "kalah": selesai(false); break;
   }
 }
+
+const terbuka = (d) => !d.unlock || simpanan.bintang[d.unlock] > 0;
+const jarak = (k) => daftar.penjaga.find((d) => d.kind == k)?.range || 0;
+const bintang = (n) => "★★★".slice(0, n) + "☆☆☆".slice(n);
 
 /* ---------- tombol dan angka di layar ---------- */
 let baraLama = -1;
@@ -255,7 +269,23 @@ function tandaiPetak() {
   if (kartu) for (let l = 1; l <= 5; l++) for (let c = 1; c <= 9; c++) if (!isi.has(kunci(l, c))) kosong.push([l, c]);
   P.tandai(kosong);
 }
+function kunciKartu() {
+  for (const d of daftar.penjaga) {
+    const b = $("k-" + d.kind), buka = terbuka(d);
+    b.classList.toggle("kunci", !buka);
+    b.setAttribute("aria-label", buka ? `${d.name}, ${d.cost} Bara` : `${d.name}, terkunci`);
+    b.lastElementChild.textContent = buka ? d.cost : "Terkunci";
+  }
+}
+function tolakKunci(k) {
+  const d = daftar.penjaga.find((x) => x.kind == k);
+  if (!d || terbuka(d)) return false;
+  pesan(`Menangkan ${G.D.maps[d.unlock].name} untuk membuka ${d.name}`, true);
+  S.bunyi("salah");
+  return true;
+}
 function pilihKartu(k) {
+  if (kartu != k && tolakKunci(k)) return;
   kartu = kartu == k ? null : k;
   tutupPilihan();
   for (const b of $("kartu").children) b.setAttribute("aria-pressed", b.dataset.k == kartu);
@@ -303,9 +333,9 @@ function ketuk(x, y) {
   if (layar != "main") return;
   const { badan, lantai } = petakDi(x, y);
   const kosong = lantai && !isiPetak(...lantai);
-  if (kartu && kosong) return void lakukan("pasang", ...lantai, kartu);
+  if (kartu && kosong) { P.sorotPetak(0); return void lakukan("pasang", ...lantai, kartu); }
   const isi = badan || (lantai && !kosong ? lantai : null);
-  if (isi) { if (kartu) pilihKartu(kartu); dipilih = isi; P.sorotPetak(...isi); return void perbaruiPilihan(); }
+  if (isi) { if (kartu) pilihKartu(kartu); dipilih = isi; P.sorotPetak(...isi, jarak(isiPetak(...isi)?.k)); return void perbaruiPilihan(); }
   if (dipilih) return tutupPilihan();
   if (kosong && !kartu) pesan("Pilih kartu penjaga dulu");
 }
@@ -437,8 +467,9 @@ function keMenu() {
 }
 function gambarMenu() {
   const r = simpanan.rekor[G.map] || 0;
-  $("rekor").textContent = r == MENANG ? "Map ini sudah kamu menangkan" : r ? `Rekor di map ini: gelombang ${r}` : `Jaga lampunya selama ${daftar.gelombang} gelombang`;
-  $("peta").innerHTML = G.D.order.map((k) => `<button id="p-${k}" data-k="${k}" aria-pressed="${k == G.map}">${G.D.maps[k].name}${simpanan.rekor[k] == MENANG ? " ★" : ""}</button>`).join("");
+  const semua = G.D.order.reduce((n, k) => n + (simpanan.bintang[k] || 0), 0);
+  $("rekor").textContent = r == MENANG ? `Bintang terkumpul: ${semua} dari ${G.D.order.length * 3}` : r ? `Rekor di map ini: gelombang ${r}` : `Jaga lampunya selama ${daftar.gelombang} gelombang`;
+  $("peta").innerHTML = G.D.order.map((k) => `<button id="p-${k}" data-k="${k}" aria-pressed="${k == G.map}">${G.D.maps[k].name}<small aria-label="${simpanan.bintang[k] || 0} dari 3 bintang">${bintang(simpanan.bintang[k] || 0)}</small></button>`).join("");
 }
 async function gantiPeta(id) {
   const nama = G.D.maps[id].name, tulis = (isi) => { $("rekor").textContent = isi; };
@@ -463,7 +494,10 @@ const petaBerikut = () => { const o = G.D.order; return o[(o.indexOf(G.map) + 1)
 function selesai(menang) {
   const n = menang ? MENANG : papan.wave;
   const baru = n > (simpanan.rekor[G.map] || 0);
-  if (baru) { simpanan.rekor[G.map] = n; simpan(); }
+  if (baru) simpanan.rekor[G.map] = n;
+  const dapat = papan.bintang, hadiah = menang ? daftar.penjaga.filter((d) => d.unlock == G.map && !terbuka(d)) : [];
+  if (dapat > (simpanan.bintang[G.map] || 0)) simpanan.bintang[G.map] = dapat;
+  simpan(); kunciKartu();
   const r = ronde;
   if (kartu) pilihKartu(kartu);
   tutupPilihan();
@@ -472,7 +506,15 @@ function selesai(menang) {
   setTimeout(() => {
     if (r != ronde) return;
     $("akhirJudul").textContent = menang ? "Mercusuar selamat!" : "Lampu mercusuar padam";
-    $("akhirIsi").textContent = menang ? `Semua ${papan.waves} gelombang tertahan. Sisa kekuatan mercusuar ${papan.core}.` : `Kamu bertahan sampai gelombang ${papan.wave}.${baru ? " Rekor baru!" : ""}`;
+    $("akhirBintang").hidden = !menang;
+    if (menang) {
+      $("akhirBintang").setAttribute("aria-label", `${dapat} dari 3 bintang`);
+      $("akhirBintang").innerHTML = [1, 2, 3].map((i) => `<i class="${i <= dapat ? "dapat" : ""}" style="animation-delay:${i * 0.28}s">★</i>`).join("");
+      for (let i = 1; i <= dapat; i++) setTimeout(() => r == ronde && S.bunyi("bintang"), i * 280);
+    }
+    $("akhirHadiah").hidden = !hadiah.length;
+    $("akhirHadiah").innerHTML = hadiah.map((d) => `<img src="${foto[d.kind]}" alt=""><span>Penjaga baru: <b>${d.name}</b><br>${d.info}</span>`).join("");
+    $("akhirIsi").textContent = menang ? (dapat == 3 ? "Sempurna! Mercusuar tidak tersentuh." : dapat == 2 ? `Untuk 3 bintang, pakai paling banyak ${daftar.terompet} Terompet Kabut.` : "Untuk 2 bintang, jangan biarkan mercusuar terluka.") : `Kamu bertahan sampai gelombang ${papan.wave}.${baru ? " Rekor baru!" : ""}`;
     $("akhirUtama").textContent = menang ? "Map berikutnya: " + G.D.maps[petaBerikut()].name : "Coba lagi";
     $("akhirUtama").dataset.menang = menang ? 1 : "";
     $("akhirUlang").hidden = !menang;
@@ -482,7 +524,7 @@ function selesai(menang) {
 
 /* ---------- galeri karakter ---------- */
 const GERAK = { diam: "Diam", aksi: "Aksi", muncul: "Muncul", serang: "Menyerang", mati: "Roboh", bangun: "Bangun", siap: "Siap", lelah: "Retak", habis: "Terpakai" };
-const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup" };
+const NAMA_AKSI = { Tungku: "Hasilkan Bara", Meriam: "Tembak", Landak: "Meledak", KembangApi: "Meledak", Jangkar: "Digigit", Terompet: "Tiup", Setrum: "Sambar" };
 const galeri = { rusak: 0, tuju: 0, k: "Tungku", a: null, hilang: null, tunggu: 0 };
 function namaKarakter(k) { return [...daftar.penjaga, ...daftar.musuh].find((x) => x.kind == k)?.name || "Terompet Kabut"; }
 function pilihKarakter(k) {
@@ -490,17 +532,17 @@ function pilihKarakter(k) {
   galeri.k = k; galeri.a = P.newA(k); galeri.hilang = null; galeri.tunggu = 0;
   P.clearFx();
   kam.nama = "galeri"; kam.putar = !reda; kam.zoom = 1; kam.pitch = 16; kam.yaw = k == "Meriam" || k == "Terompet" ? 32 : musuhKah(k) ? -46 : 12;
-  kam.fokus.set(0, k == "Gurita" ? 6.5 : 4, 0);
+  kam.fokus.set(0, k == "Gurita" ? 6.5 : k == "Hantu" || k == "Setrum" ? 5 : 4, 0);
   gambarGaleri();
 }
 const musuhKah = (k) => daftar.musuh.some((m) => m.kind == k);
 function gambarGaleri() {
-  const semua = [...daftar.penjaga.map((x) => x.kind), "Terompet", "Ubur", "Kepiting", "Belut", "Gurita"], k = galeri.k;
+  const semua = [...daftar.penjaga.map((x) => x.kind), "Terompet", "Ubur", "Kepiting", "Belut", "Hantu", "Gurita"], k = galeri.k;
   $("galInfo").textContent = namaKarakter(k) + ": " + (daftar.penjaga.find((x) => x.kind == k)?.info || (k == "Terompet" ? "Menyapu satu jalur, sekali pakai" : "Musuh dari laut")) + ". Geser untuk memutar.";
   $("siapa").innerHTML = semua.map((x) => `<button id="g-${x}" data-k="${x}" aria-pressed="${x == k}">${namaKarakter(x)}</button>`).join("");
   const c = Object.keys(GERAK).filter((g) => G.D.clips[k][g]);
   $("gerak").hidden = c.length < 2;
-  $("gerak").innerHTML = c.map((g) => `<button id="a-${g}" data-g="${g}" aria-pressed="${!!G.D.clips[k][g].loop && galeri.a.base == g}">${g == "aksi" ? NAMA_AKSI[k] || GERAK[g] : g == "diam" && k == "Ubur" ? "Berjalan" : g == "diam" && k == "Landak" ? "Terkubur" : GERAK[g]}</button>`).join("");
+  $("gerak").innerHTML = c.map((g) => `<button id="a-${g}" data-g="${g}" aria-pressed="${!!G.D.clips[k][g].loop && galeri.a.base == g}">${g == "aksi" ? NAMA_AKSI[k] || GERAK[g] : g == "diam" && k == "Ubur" ? "Berjalan" : g == "diam" && k == "Hantu" ? "Melayang" : g == "diam" && k == "Landak" ? "Terkubur" : GERAK[g]}</button>`).join("");
   if (layar == "galeri" && innerHeight - $("galeri").offsetHeight != T) pas();
 }
 function gerakkan(g) {
@@ -514,8 +556,9 @@ function gerakkan(g) {
     P.play(a, k == "Jangkar" && g == "aksi" && a.base == "lelah" ? "kenaLelah" : g);
   }
   if (g == "aksi") {
-    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema" }[k]);
+    S.bunyi({ Meriam: "tembak", Tungku: "bara", Landak: "ranjau", KembangApi: "ledak", Terompet: "tiup", Jangkar: "gigit", Genderang: "gema", Setrum: "sambar" }[k]);
     if (k == "Meriam") { const s = V(m).add(V([0, 1, 0])); P.shoot(s, titik(s, 15, -3, 0)); P.sparks("moncong", s); }
+    else if (k == "Setrum") { const s = V(m).add(V([0, 1, 0])); P.sambar([s, titik(s, 7, -1, 2), titik(s, 10, -2, -4)]); }
     else if (k == "Tungku") P.nanti(0.4, () => P.bara(V([0, 5.6, 0])));
     else if (k == "Landak") { P.sparks("ranjau", V([0, 3, 0]), 0.27); galeri.hilang = 0.28; }
     else if (k == "KembangApi") { P.sparks("ledak", V([0, 3.5, 0]), 0.88); galeri.hilang = 0.88; }
@@ -551,7 +594,7 @@ G.cv.addEventListener("pointermove", (e) => {
   const p = jari.get(e.pointerId);
   if (!p) {
     // tetikus tanpa menekan: sorot petak yang akan dipakai
-    if (e.pointerType == "mouse" && kartu && layar == "main") { const q = petakDi(e.clientX, e.clientY).lantai; q && !isiPetak(...q) ? P.sorotPetak(...q) : P.sorotPetak(0); }
+    if (e.pointerType == "mouse" && kartu && layar == "main") { const q = petakDi(e.clientX, e.clientY).lantai; q && !isiPetak(...q) ? P.sorotPetak(...q, jarak(kartu)) : P.sorotPetak(0); }
     return;
   }
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -588,7 +631,7 @@ $("kartu").addEventListener("pointerdown", (e) => {
 $("kartu").addEventListener("pointermove", (e) => {
   if (!seret) return;
   if (!seret.jalan && Math.hypot(e.clientX - seret.x, e.clientY - seret.y) > 14) { seret.jalan = true; if (kartu != seret.k) pilihKartu(seret.k); }
-  if (seret.jalan) { const q = e.clientY < T ? petakDi(e.clientX, e.clientY).lantai : null; q && !isiPetak(...q) ? P.sorotPetak(...q) : P.sorotPetak(0); }
+  if (seret.jalan) { const q = e.clientY < T ? petakDi(e.clientX, e.clientY).lantai : null; q && !isiPetak(...q) ? P.sorotPetak(...q, jarak(seret.k)) : P.sorotPetak(0); }
 });
 const lepasKartu = (e) => {
   const s = seret;
@@ -597,7 +640,7 @@ const lepasKartu = (e) => {
   s.klik = true; abaikanKlik = performance.now();
   P.sorotPetak(0);
   const q = e.type == "pointerup" && e.clientY < T ? petakDi(e.clientX, e.clientY).lantai : null;
-  if (q && !isiPetak(...q)) lakukan("pasang", ...q, s.k);
+  if (q && kartu == s.k && !isiPetak(...q)) lakukan("pasang", ...q, s.k);
   if (kartu) pilihKartu(kartu);
 };
 let abaikanKlik = -1e9;
@@ -670,8 +713,9 @@ try {
   terompet = [1, 2, 3, 4, 5].map(() => P.newA("Terompet", "diam"));
   pas();
   P.aturMutu(simpanan.grafis);
-  const foto = P.potret(daftar.penjaga.map((x) => x.kind), "#4a5f96");
+  foto = P.potret(daftar.penjaga.map((x) => x.kind), "#4a5f96");
   $("kartu").innerHTML = daftar.penjaga.map((d) => `<button id="k-${d.kind}" data-k="${d.kind}" data-harga="${d.cost}" aria-pressed="false" aria-label="${d.name}, ${d.cost} Bara"><img src="${foto[d.kind]}" alt="" draggable="false"><span>${d.name}</span><b>${d.cost}</b></button>`).join("");
+  kunciKartu();
   $("panIsi").innerHTML = daftar.penjaga.map((d) => `<li><img src="${foto[d.kind]}" alt=""><div><b>${d.name}</b> <i>${d.cost} Bara</i><br>${d.info}</div></li>`).join("");
   keMenu();
   // untuk uji otomatis: alat/web/uji.mjs menjalankan bingkai sendiri
