@@ -48,7 +48,8 @@ button:disabled{opacity:.5;cursor:default}
 #pilihan button{padding:6px 8px}
 #bongkar{background:#6a3140}
 
-#kartu{position:fixed;left:0;right:0;bottom:0;background:var(--deep);padding:8px calc(8px + var(--ar)) calc(8px + var(--ab)) calc(8px + var(--al));display:grid;grid-template-columns:repeat(12,minmax(0,112px));gap:7px;justify-content:center}
+#kartu{position:fixed;left:0;right:0;bottom:0;background:var(--deep);padding:8px calc(8px + var(--ar)) calc(8px + var(--ab)) calc(8px + var(--al));display:grid;grid-template-columns:repeat(15,minmax(0,112px));gap:7px;justify-content:center}
+@media(max-width:900px){#kartu button{touch-action:pan-x!important}}
 #kartu button{position:relative;min-height:0;padding:0;border-radius:11px;background:var(--mid);overflow:hidden;display:grid;touch-action:none;line-height:1}
 #kartu img{width:100%;aspect-ratio:1;object-fit:cover;display:block;pointer-events:none}
 #kartu span{padding:5px 2px 0;font-size:12.5px;line-height:1.1;height:31px;display:grid;place-items:center}
@@ -104,9 +105,9 @@ button:disabled{opacity:.5;cursor:default}
 #muat h1{font-size:clamp(38px,9vw,64px)}
 #muat div{width:min(280px,70vw);height:10px;border-radius:5px;background:#0f1730;overflow:hidden}
 #muat i{display:block;height:100%;width:6%;background:var(--sun);transition:width .4s}
-@media(max-width:560px){#tengah{order:3;flex:1 0 100%;max-width:none}#atas{flex-wrap:wrap}#atas .sela{flex:1}#sudut{top:calc(112px + var(--at))}#pesan{top:calc(116px + var(--at))}#kartu{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:6px 6px calc(6px + var(--ab))}#kartu img{aspect-ratio:auto;height:46px;object-fit:contain;background:#4a5f96}#kartu span{font-size:10px;letter-spacing:-.2px;height:25px;padding:3px 0 0}#kartu b{font-size:16px;padding:1px 0 4px}}
+@media(max-width:560px){#tengah{order:3;flex:1 0 100%;max-width:none}#atas{flex-wrap:wrap}#atas .sela{flex:1}#sudut{top:calc(112px + var(--at))}#pesan{top:calc(116px + var(--at))}#kartu{grid-template-columns:none;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:64px;justify-content:start;overflow-x:auto;scrollbar-width:none;gap:5px;padding:6px 6px calc(6px + var(--ab))}#kartu img{aspect-ratio:auto;height:46px;object-fit:contain;background:#4a5f96}#kartu span{font-size:10px;letter-spacing:-.2px;height:25px;padding:3px 0 0}#kartu b{font-size:16px;padding:1px 0 4px}}
 @media(min-width:561px){#atas .sela{display:none}}
-@media(max-height:520px){#kartu{gap:5px;padding-top:5px;padding-bottom:calc(5px + var(--ab))}#kartu img{height:42px;aspect-ratio:auto;object-fit:contain;background:#4a5f96}#kartu span{display:none}#kartu b{font-size:16px;padding:3px 0 5px}#menu h1{font-size:40px}#menu{padding-top:12px;padding-bottom:12px}#menu section{gap:8px}#menu .utama{min-height:46px}#galInfo{display:none}#galeri{padding-top:6px;padding-bottom:calc(6px + var(--ab));gap:4px}}
+@media(max-height:520px){#kartu{grid-template-columns:none;grid-template-rows:auto;grid-auto-flow:column;grid-auto-columns:minmax(66px,112px);justify-content:start;overflow-x:auto;scrollbar-width:none;gap:5px;padding-top:5px;padding-bottom:calc(5px + var(--ab))}#kartu img{height:42px;aspect-ratio:auto;object-fit:contain;background:#4a5f96}#kartu span{display:none}#kartu b{font-size:16px;padding:3px 0 5px}#menu h1{font-size:40px}#menu{padding-top:12px;padding-bottom:12px}#menu section{gap:8px}#menu .utama{min-height:46px}#galInfo{display:none}#galeri{padding-top:6px;padding-bottom:calc(6px + var(--ab));gap:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -156,6 +157,6 @@ button:disabled{opacity:.5;cursor:default}
 // bila kode utama tidak sempat jalan (misalnya WebGL mati), pemain tetap diberi tahu
 addEventListener("error", () => { const m = document.getElementById("muat"); if (!m.hidden) document.getElementById("muatTeks").textContent = "Game gagal dijalankan di browser ini. Coba Chrome atau Safari terbaru dengan grafis 3D (WebGL) aktif."; }, true);
 </script>
-<script type="module" src="412b8b2b16/main.js"></script>
+<script type="module" src="47745cabd7/main.js"></script>
 </body>
 </html>
