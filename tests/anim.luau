@@ -19,7 +19,7 @@ for kind, rig in Rigs.LIST do
 		check(Rigs.COLORS[p.color], "warna " .. p.color)
 		for i = 1, 3 do check(p.size[i] > 0.04 and finite(p.pos[i]) and finite(p.rot[i]), kind .. " ukuran/posisi") end
 	end
-	check(#rig.parts <= (if kind == "Gurita" then 210 else 150), kind .. " terlalu banyak balok")
+	check(#rig.parts <= (if kind == "Gurita" then 210 elseif kind == "Kerang" then 190 else 150), kind .. " terlalu banyak balok")
 	for name, clip in Anim.CLIPS[kind] do
 		for t = 0, clip.length, 1 / 60 do
 			for joint, o in clip.pose(t) do

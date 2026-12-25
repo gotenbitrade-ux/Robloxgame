@@ -90,7 +90,7 @@ function Mesin.daftar(): string
 	local list = {}
 	for _, kind in Config.UNIT_ORDER do
 		local d = Config.UNITS[kind]
-		table.insert(list, { kind = kind, name = d.name, cost = d.cost, info = d.info, unlock = d.unlock, range = d.range })
+		table.insert(list, { kind = kind, name = d.name, cost = d.cost, info = d.info, unlock = d.unlock, range = d.range, light = d.light })
 	end
 	local foes = {}
 	for kind, d in Config.ENEMIES do

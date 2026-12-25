@@ -619,7 +619,57 @@ local function squidBlow(t: number): Pose
 	return pose
 end
 
+---------------------------------------------------------------- ikan sungut
+local function angler(w: number): Pose
+	return {
+		badan = { 0, sin(w) * 0.07, 0, 0, 0, sin(w) * 0.02, 1 + sin(w) * 0.018 },
+		mata = { 0, 0, sin(w * 0.5) * 0.05, 0, 0, 0 },
+		ekor = { 0, 0, 0, 0, sin(w * 2) * 0.28, 0 },
+		sirip1 = { 0, 0, 0, 0.1 + sin(w * 2) * 0.2, 0, 0 },
+		sirip2 = { 0, 0, 0, -0.1 - sin(w * 2) * 0.2, 0, 0 },
+		tangkai = { 0, 0, 0, sin(w) * 0.04, sin(w * 0.5) * 0.16, sin(w - 0.5) * 0.035 },
+		lentera = { 0, 0, 0, sin(w - 1) * 0.16, 0, sin(w * 2 - 1) * 0.1 },
+	}
+end
+local function anglerIdle(t: number): Pose
+	return angler(t * TAU / 2.5)
+end
+-- melompat senang sambil mengayunkan lentera
+local function anglerWave(t: number): Pose
+	local hop = pulse(t, 0, 0.18, 0.5)
+	local pose = angler(t * TAU / 2.5)
+	pose.badan[2] += hop * 0.9
+	pose.tangkai[6] += sin(t * 14) * 0.2 * hop
+	pose.lentera[6] += sin(t * 14 - 1) * 0.5 * hop
+	return pose
+end
+
+---------------------------------------------------------------- karang duri
+local function reef(w: number, up: number): Pose
+	return {
+		badan = { 0, sin(w) * 0.05, 0, 0, 0, 0 },
+		duri = { 0, up + sin(w) * 0.05, 0, 0, 0, 0 },
+		mata = { 0, sin(w - 0.4) * 0.04, 0, 0, 0, 0 },
+	}
+end
+local function reefIdle(t: number): Pose
+	return reef(t * TAU / 2.6, -0.12)
+end
+local function reefStab(t: number): Pose
+	return reef(t * TAU / 2.6, -0.12 + smooth(t, 0, 0.05) * (1 - smooth(t, 0.15, 0.45)) * 0.75)
+end
+
 Anim.CLIPS = {
+	Sungut = {
+		diam = { length = 5, loop = true, pose = anglerIdle },
+		aksi = { length = 0.6, loop = false, pose = anglerWave },
+		muncul = { length = 0.5, loop = false, pose = landing(anglerIdle) },
+	},
+	Duri = {
+		diam = { length = 2.6, loop = true, pose = reefIdle },
+		aksi = { length = 0.5, loop = false, pose = reefStab },
+		muncul = { length = 0.5, loop = false, pose = landing(reefIdle) },
+	},
 	Kerang = {
 		diam = { length = 2.8, loop = true, pose = clamIdle },
 		kunyah = { length = 0.9, loop = true, pose = clamChew },

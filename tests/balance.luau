@@ -80,6 +80,15 @@ do
 	local d = duel("Kepiting", 5); d:place("a", "KudaLaut", 1, 2); wait(d, 1.2)
 	local n = 0; for _, e in d:takeEvents() do if e.t == "tembak" then n += 1 end end
 	check(n == 2, "kuda laut menembak dua kali, bukan " .. n)
+	local l, lamp = duel("Hantu", 5)
+	l:place("a", "Jangkar", 1, 4); l:place("a", "Sungut", 2, 3); wait(l, 8)
+	check(lamp.biting and lamp.x > 4, "hantu tersinari tertahan batu")
+	local before = lamp.hp; l:_hurt(lamp, 10); check(math.abs(before - lamp.hp - 13) < 0.01, "luka bertambah 30%")
+	local r, foot = duel("Kepiting", 4.2)
+	r:place("a", "Duri", 1, 4); wait(r, 4)
+	check(foot.hp < foot.maxHp and foot.x < 3.6 and r.grid[104] ~= nil, "karang duri melukai tanpa menahan dan tidak dimakan")
+	local g3, stomp = duel("Gurita", 4.2); g3:place("a", "Duri", 1, 4); wait(g3, 1)
+	check(g3.grid[104] == nil and stomp.hp < stomp.maxHp, "bos menghancurkan karang duri")
 	local w = Sim.new(Config); check(w:stars() == 0, "belum menang")
 	w.phase = "win"; check(w:stars() == 3, "tiga bintang"); w.horns[1] = false; w.horns[2] = false; check(w:stars() == 2, "dua"); w.coreHp = 90; check(w:stars() == 1, "satu")
 end

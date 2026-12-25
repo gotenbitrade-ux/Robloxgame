@@ -125,7 +125,7 @@ local selected = "Tungku" -- nama penjaga, "naik", atau "bongkar"
 local cards: { [string]: TextButton } = {}
 local bar = panel(gui, UDim2.new(0.86, 0, 0.21, 0), UDim2.new(0.5, 0, 1, -4), Vector2.new(0.5, 1))
 local barLimit = Instance.new("UISizeConstraint")
-barLimit.MaxSize = Vector2.new(820, 120)
+barLimit.MaxSize = Vector2.new(1120, 120)
 barLimit.MinSize = Vector2.new(420, 72)
 barLimit.Parent = bar
 
@@ -1159,6 +1159,12 @@ local function playEvent(e: any)
 			muzzle(start)
 			shoot(start, goal)
 		end
+	elseif e.t == "tusuk" then
+		local reef = unitAt[e.lane * 100 + e.x]
+		if reef and reef.anim then
+			Anim.play(reef.anim, "aksi")
+		end
+		sparks("serpih", pos)
 	elseif e.t == "lahap" then
 		local clam = unitAt[e.lane * 100 + e.x]
 		if clam and clam.anim then

@@ -19,7 +19,7 @@ Config.SELL_RATE = 0.5
 -- nyawa musuh per peta, dari yang termudah; peta yang tidak tertulis = 1
 Config.MAP_HP = { Teras = 1, Kapal = 1.3, Gua = 1.6, Kota = 2, Beku = 2.2, Dermaga = 2.5 }
 
-Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Cumi", "KudaLaut", "Kerang", "Setrum" }
+Config.UNIT_ORDER = { "Tungku", "Meriam", "Landak", "Jangkar", "Genderang", "KembangApi", "Cumi", "KudaLaut", "Kerang", "Setrum", "Sungut", "Duri" }
 Config.UNITS = {
 	Tungku = { name = "Lentera", cost = 50, hp = 80, info = "Menghasilkan Bara", income = 25, every = 9 },
 	Meriam = { name = "Kepiting Meriam", cost = 100, hp = 110, info = "Menembak lurus sejauh 4 petak", damage = 22, every = 1.4, range = 4 },
@@ -54,6 +54,16 @@ Config.UNITS = {
 	Setrum = {
 		name = "Ubur Listrik", cost = 175, hp = 110, info = "Sambaran melompat ke 3 musuh", unlock = "Kapal",
 		damage = 30, every = 1.7, range = 3, jumps = 2, jump = 2.2, fade = 0.75,
+	},
+	-- hadiah menang di Gua Kristal. Musuh yang tersinari menerima luka lebih besar, dan Hantu tidak bisa menembus batu
+	Sungut = {
+		name = "Ikan Sungut", cost = 75, hp = 160, info = "Musuh tersinari +30% luka", unlock = "Gua",
+		light = 1.6, weaken = 0.3,
+	},
+	-- terinjak musuh tanpa menahannya; hanya bos yang bisa menghancurkannya
+	Duri = {
+		name = "Karang Duri", cost = 100, hp = 300, info = "Melukai yang menginjaknya", unlock = "Gua",
+		damage = 20, every = 0.9, radius = 0.6, ground = true, crush = 250,
 	},
 }
 

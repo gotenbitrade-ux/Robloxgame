@@ -8,7 +8,7 @@ if not os.path.exists(SO) or os.path.getmtime(SO) < os.path.getmtime(HERE + '/pa
     subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', SO, HERE + '/pahat.c', '-lm'])
 L = C.CDLL(SO)
 P = np.dtype([('p', 'f4', 3), ('r', 'f4', 9), ('h', 'f4', 3), ('shape', 'i4'), ('style', 'i4'), ('seed', 'f4'), ('round', 'f4'), ('blend', 'f4')])
-HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU, KARAT, SISIK = range(23)
+HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU, KARAT, SISIK, DURI, KERANG_ATAS, KERANG_BAWAH = range(26)
 SHAPE = {'kotak': 0, 'bola': 1, 'tabung': 2}
 rng = np.random.default_rng(5)
 
@@ -186,7 +186,7 @@ def kulit_gurita(v, n, ao):
     k = np.clip(-n[:, 1] * 1.2 - .1, 0, 1)[:, None]; col = col * (1 - .75 * k) + np.array([168, 88, 122]) / 255 * .75 * k
     return np.clip(col * (.30 + .70 * ao)[:, None], 0, 1)
 
-BARU = ('Hantu', 'Setrum', 'Kepiting', 'Belut', 'Gurita', 'Kerang', 'KudaLaut', 'Cumi') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
+BARU = ('Hantu', 'Setrum', 'Kepiting', 'Belut', 'Gurita', 'Kerang', 'KudaLaut', 'Cumi', 'Sungut', 'Duri') # dipahat paling akhir dengan benih sendiri supaya karakter lama tidak ikut berubah
 def rig(kind, r, colors):
     piv = {j['name']: np.array(j['pivot']) for j in r['joints']}; scene = []; groups = {}
     for i, q in enumerate(r['parts']):
@@ -194,6 +194,11 @@ def rig(kind, r, colors):
         p = {'p': q['pos'], 'r': euler(*q['rot']), 's': q['size'], 'b': q['shape'], 'c': colors[c], 'seed': float(rng.random()), 'y': DAGING, 'k': .25, 'o': .14}
         if c.startswith('karat') : p.update(y=KARAT, k=.03 if q['shape'] != 'bola' else .1, o=.1)
         elif c in ('sirip', 'mataKuning'): p.update(y=JELI, k=.12)
+        elif c in ('siripSungut', 'anemon'): p.update(y=JELI, k=.12)
+        elif c == 'karangDuri': p.update(y=KARANG, k=.4)
+        elif c == 'duriGading': p.update(y=DURI, k=.12)
+        elif c == 'sponsJingga': p.update(y=TERITIP, k=.05)
+        elif c == 'sungut': p.update(k=.3)
         elif c in ('siripJingga', 'siripToska', 'mantel', 'mutiara', 'lensa', 'lidah'): p.update(y=JELI, k=.2)
         elif c in ('kudaJingga', 'kudaToska'): p.update(y=SISIK, k=.28)
         elif c == 'kulitKerang': p.update(y=HALUS, k=.2)
@@ -221,6 +226,12 @@ def rig(kind, r, colors):
         scene.append(p)
         if mat in ('neon', 'kaca') or c in ('hitam', 'putih'): continue
         groups.setdefault((q['joint'], mat or '', 'cangkang' if p['y'] == SPIRAL else c), []).append(p)
+    if kind == 'Kerang': # rusuk-rusuk dasar diganti dua lembar cangkang bergelombang
+        scene = [q for q in scene if q['c'] != colors['kulitKerang']]
+        for (joint, mat, c) in list(groups):
+            if c != 'kulitKerang': continue
+            q = {'p': [0, 3.6 if joint == 'atas' else 1.6, 0], 'r': np.eye(3), 's': [5.2, 4.4 if joint == 'atas' else 2.6, 9], 'b': 'kotak', 'c': colors[c], 'seed': .4, 'y': KERANG_ATAS if joint == 'atas' else KERANG_BAWAH, 'k': 0}
+            groups[(joint, mat, c)] = [q]; scene.append(q)
     out = []
     for n, ((joint, mat, c), ps) in enumerate(groups.items()):
         if c == 'cangkang': ps = [{'p': [-1.5, 2.75, 0], 'r': np.eye(3), 's': [4.5, 4.3, 4.5], 'b': 'bola', 'c': [255, 255, 255], 'seed': .3, 'y': SPIRAL, 'k': 0}]
@@ -246,6 +257,12 @@ def rig(kind, r, colors):
         if c == 'syal':
             strip = (np.sin(np.arctan2(v[:, 2], v[:, 0]) * 8 + (v[:, 1] < 2.35) * v[:, 1] * 9) > 0)[:, None]
             col = np.where(strip, np.array([[196, 40, 56]]), np.array([[244, 222, 208]])) / 255 * (.4 + .6 * ao)[:, None]
+        if c == 'sungut': # punggung nila gelap, wajah ungu, rahang krem
+            d = ramp(v[:, 0] + .35 * noise(v, 1.5, 2), [(-1.6, (40, 36, 84)), (.1, (70, 50, 118)), (1.4, (132, 84, 160))]); k = np.clip((2.75 - v[:, 1] + .2 * noise(v, 2, 7)) * 1.6, 0, 1)[:, None] * np.clip((v[:, 0] + .6) * 1.1, 0, 1)[:, None]
+            col = np.clip((d * (1 - k) + np.array([222, 176, 128]) / 255 * k) * (.36 + .64 * ao)[:, None] * (1 + .10 * noise(v, 4, 3))[:, None], 0, 1)
+        if c == 'siripSungut': col = np.clip(ramp(np.linalg.norm((v - np.array([-.3, 3.3, 0])) * np.array([.9, 1, 1]), axis=1), [(1.7, (92, 56, 136)), (2.7, (168, 96, 160)), (3.6, (255, 172, 92))]) * (.5 + .5 * ao)[:, None], 0, 1)
+        if c == 'duriGading': col = np.clip(ramp(v[:, 1] + .5 * np.hypot(v[:, 0], v[:, 2]) * .3, [(1.0, (206, 48, 80)), (1.7, (236, 150, 124)), (2.2, (252, 230, 196))]) * (.4 + .6 * ao)[:, None], 0, 1)
+        if c == 'karangDuri': col = np.clip(np.array([[206, 46, 92]]) / 255 * (1 + .28 * noise(v, 1.6, 4))[:, None] * (.30 + .70 * ao)[:, None] + np.array([[.10, .05, 0]]) * np.clip(np.hypot(v[:, 0], v[:, 2]) - 2.4, 0, 1)[:, None], 0, 1)
         if c == 'gurita': col = kulit_gurita(v, nn, ao)
         if c == 'sirip': col = np.clip(ramp(noise(v, 2.4, 5), [(-.6, (255, 150, 20)), (.1, (255, 196, 36)), (.7, (255, 232, 110))]) * (.5 + .5 * ao)[:, None], 0, 1)
         if c in ('toska',): # buntal: punggung berbintik

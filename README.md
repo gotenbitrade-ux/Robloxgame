@@ -14,6 +14,8 @@ Game bertahan per jalur untuk Roblox (satu pemain atau lebih) dan web (satu pema
 | Kuda Laut Kembar | 200 | Menembak dua kali; terbuka setelah menang di Teras Karang |
 | Kerang Pelahap | 150 | Menelan satu musuh (bukan bos), lalu mengunyah 16 detik; terbuka setelah menang di Kapal Karam |
 | Ubur Listrik | 175 | Sambaran melompat ke 3 musuh; terbuka setelah menang di Kapal Karam |
+| Ikan Sungut | 75 | Musuh di petak sekitarnya menerima 30% luka lebih besar, dan Hantu Pelaut tidak bisa menembus batu; terbuka setelah menang di Gua Kristal |
+| Karang Duri | 100 | Melukai musuh yang menginjaknya, tidak bisa dimakan; hancur oleh bos; terbuka setelah menang di Gua Kristal |
 
 Penjaga (selain Landak Laut dan Buntal Petasan) bisa dinaikkan sampai level 3 atau dibongkar.
 

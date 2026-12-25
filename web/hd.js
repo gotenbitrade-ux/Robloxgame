@@ -137,6 +137,9 @@ export default (T, R, S, cam) => {
     "jeli",
     "karat",
     "sisik",
+    "marmer",
+    "sisik",
+    "sisik",
   ];
   // Batu yang bisa digigit dan retak. rs = kerusakan tiap batu (0 utuh .. 1 hancur), at = letak bagian ini di badan.
   // Gigitan: titik-titik mesh di dalam bola didorong ke permukaannya sehingga batunya benar-benar cekung.

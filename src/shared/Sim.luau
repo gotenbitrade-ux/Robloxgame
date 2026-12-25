@@ -224,11 +224,25 @@ function Sim._spawn(self: SimT, kind: string, lane: number, x: number)
 	}
 end
 
+-- cahaya Ikan Sungut terkuat yang mengenai musuh ini; 0 = tidak tersinari
+function Sim._lit(self: SimT, enemy: Enemy): number
+	local best = 0
+	for _, unit in self.units do
+		if unit.kind == "Sungut" then
+			local def = self.config.UNITS.Sungut
+			if math.abs(unit.lane - enemy.lane) <= 1 and math.abs(enemy.x - unit.col) <= def.light then
+				best = math.max(best, def.weaken * self:power(unit))
+			end
+		end
+	end
+	return best
+end
+
 function Sim._hurt(self: SimT, enemy: Enemy, damage: number)
 	if enemy.hp <= 0 then
 		return
 	end
-	enemy.hp -= damage
+	enemy.hp -= damage * (1 + self:_lit(enemy))
 	if enemy.hp <= 0 then
 		self.enemies[enemy.id] = nil
 		local reward = self.config.ENEMIES[enemy.kind].reward
@@ -354,6 +368,30 @@ function Sim._stepUnit(self: SimT, unit: Unit, dt: number)
 				self:_hurt(prey, def.damage * power)
 			end
 		end
+	elseif unit.kind == "Duri" then
+		local hits: { Enemy } = {}
+		local giant: Enemy? = nil
+		for _, enemy in self.enemies do
+			if enemy.lane == unit.lane and math.abs(enemy.x - unit.col) <= def.radius then
+				table.insert(hits, enemy)
+				if self.config.ENEMIES[enemy.kind].boss then
+					giant = enemy
+				end
+			end
+		end
+		if #hits == 0 then
+			unit.timer = 0
+			return
+		end
+		unit.timer = def.every
+		self:_emit({ t = "tusuk", lane = unit.lane, x = unit.col })
+		for _, enemy in hits do
+			self:_hurt(enemy, (if enemy == giant then def.crush else def.damage) * power)
+		end
+		if giant then -- bos menginjak hancur karangnya
+			self:_removeUnit(unit)
+			self:_emit({ t = "hancur", lane = unit.lane, x = unit.col })
+		end
 	elseif unit.kind == "Setrum" then
 		-- sasaran pertama di jalurnya sendiri, lalu melompat ke musuh terdekat yang belum tersambar
 		local target: Enemy? = nil
@@ -441,11 +479,12 @@ function Sim._stepEnemy(self: SimT, enemy: Enemy, dt: number)
 		end
 		enemy.lane += step
 	end
-	-- cari penghalang tepat di depan
+	-- cari penghalang tepat di depan; Hantu yang tersinari tidak bisa menembus batu
+	local phases = if def.phases and self:_lit(enemy) == 0 then def.phases else nil
 	local blocker: Unit? = nil
 	for col = self.config.COLS, 1, -1 do
 		local unit = self.grid[key(enemy.lane, col)]
-		if unit and unit.kind ~= def.phases and enemy.x >= col - 0.3 and enemy.x <= col + 0.6 then
+		if unit and unit.kind ~= phases and not self.config.UNITS[unit.kind].ground and enemy.x >= col - 0.3 and enemy.x <= col + 0.6 then
 			blocker = unit
 			break
 		end

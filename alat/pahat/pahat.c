@@ -5,7 +5,7 @@
 #include <string.h>
 typedef struct { float p[3], r[9], h[3]; int shape, style; float seed, round, blend; } Prim; // h = setengah ukuran; r = baris-baris matriks putar
 enum { KOTAK, BOLA, TABUNG };
-enum { HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU, KARAT, SISIK };
+enum { HALUS, KAYU, PAPAN, BATU, LOGAM, DAUN, SALJU, MARMER, TALI, CANGKANG, KARANG, PASIR, BATA, KAIN, TERITIP, ES, TIKAR, SPIRAL, DAGING, JELI, HANTU, KARAT, SISIK, DURI, KERANG_ATAS, KERANG_BAWAH };
 static inline float mx(float a,float b){return a>b?a:b;} static inline float mn(float a,float b){return a<b?a:b;}
 static inline float cl(float x,float a,float b){return x<a?a:x>b?b:x;}
 static inline unsigned hs(int x,int y,int z){unsigned h=x*374761393u+y*668265263u+z*2147483647u;h=(h^(h>>13))*1274126177u;return h^(h>>16);}
@@ -24,8 +24,15 @@ static float base(const Prim*P,const float*q){const float*h=P->h;
 static float leaf(const Prim*P,const float*q){const float*h=P->h;float t=cl(q[0]/h[0],-1,1),s=P->seed*6.28f,w=h[2]*powf(mx(1-t*t,0),.55f)*(1+.13f*sinf(t*9+s)),yc=h[0]*.10f*sinf(t*3.4f+s)+h[2]*.16f*(q[2]/h[2])*(q[2]/h[2]);
  yc+=h[2]*.10f*sinf(t*13+s*2)*cl(fabsf(q[2])/mx(w,.01f),0,1);float z=fabsf(q[2]),th=mx(h[1]*.55f,.035f)*(1-.55f*cl(z/mx(w,.01f),0,1))+h[1]*.35f*expf(-z*z/(h[2]*h[2]*.012f+1e-4f));
  float a=z-w,b=fabsf(q[1]-yc)-th,c=fabsf(q[0])-h[0];float d=mx(a,mx(b,c));if(d>0){float x=mx(a,0),y=mx(b,0),v=mx(c,0);d=sqrtf(x*x+y*y+v*v);}return d*.8f-.02f;}
-static float prim(const Prim*P,const float*w,int detail){float d[3]={w[0]-P->p[0],w[1]-P->p[1],w[2]-P->p[2]},q[3];for(int i=0;i<3;i++)q[i]=P->r[i]*d[0]+P->r[3+i]*d[1]+P->r[6+i]*d[2];
+// belahan cangkang: lembaran tipis yang memancar dari engsel (-2.1, 1.8, 0) dengan rusuk bergelombang makin dalam ke bibir
+static float tinggiKerang(int atas,float r,float f){float g=cosf(f*7.4f)*powf(mx(r,0)/4,1.15f);
+ if(atas){float k=(r-2.9f)/2.9f;return 1.9f+3.25f*sqrtf(mx(1-k*k,0))+.34f*g;}
+ float k=(r-1.9f)/1.9f;return (r<1.9f?1.85f-1.f*sqrtf(mx(1-k*k,0)):.85f+(r-1.9f)*(r-1.9f)*.30f)+.27f*g;}
+static float kerang(int atas,const float*w){float x=w[0]+2.1f,z=w[2]*1.06f,r=sqrtf(x*x+z*z)+1e-4f,f=atan2f(z,x),e=.04f;float y=tinggiKerang(atas,r,f),a=(tinggiKerang(atas,r+e,f)-y)/e,b=(tinggiKerang(atas,r,f+e)-y)/(e*mx(r,.4f));
+ float tebal=.17f+.05f*r*.5f,d=fabsf(w[1]-y)/sqrtf(1+a*a+b*b)-tebal;float bibir=(atas?4.35f:4.15f)+.16f*cosf(f*7.4f);float g2=mx(r-bibir,(fabsf(f)-1.55f)*mx(r,.3f)),hh=mx(.42f-fabsf(d-g2),0)/.42f;d=mx(d,g2)+hh*hh*.105f;d=mx(d,.02f-r);return d*.75f;}
+static float prim(const Prim*P,const float*w,int detail){if(P->style==KERANG_ATAS||P->style==KERANG_BAWAH)return kerang(P->style==KERANG_ATAS,w)+(detail?.02f*fbm(w[0]*2.2f,w[1]*2.2f,w[2]*2.2f):0);float d[3]={w[0]-P->p[0],w[1]-P->p[1],w[2]-P->p[2]},q[3];for(int i=0;i<3;i++)q[i]=P->r[i]*d[0]+P->r[3+i]*d[1]+P->r[6+i]*d[2];
  const float*h=P->h;if(P->style==DAUN&&P->shape==BOLA)return leaf(P,q);
+ if(P->style==DURI){float rr=sqrtf(q[1]*q[1]+q[2]*q[2]),t=cl(q[0]/h[0]*.5f+.5f,0,1),R=h[1]*1.15f*powf(1-t,.8f)+.035f;return mx(rr-R,fabsf(q[0])-h[0])*.8f+(detail?.02f*fbm(w[0]*4,w[1]*4,w[2]*4):0);}
  if(P->style==TERITIP){float rr=sqrtf(q[1]*q[1]+q[2]*q[2]),t=cl(q[0]/h[0]*.5f+.5f,0,1),R=h[1]*(1.25f-.45f*t),an=atan2f(q[2],q[1]);R*=1+.06f*cosf(an*7);float o=mx(rr-R,fabsf(q[0])-h[0]),in=mx(rr-R*.55f,-(q[0]+h[0]*.1f));return mx(o,-in)*.85f;}
  float v=base(P,q);float m=mn(h[0],mn(h[1],h[2]));if(!detail||v>1.2f+m*.5f)return v;float s=P->seed*50;
  switch(P->style){

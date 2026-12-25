@@ -1059,6 +1059,15 @@ export function glow(p, s) {
     g.scale.setScalar(s);
   }
 }
+// lingkaran cahaya hangat Ikan Sungut di lantai
+const sinar = [...Array(12)].map(() => {
+  const m = new T.Mesh(new T.PlaneGeometry(30, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glowTex, color: 0xffc46a, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.4, fog: false }));
+  m.visible = false; S.add(m);
+  return m;
+});
+export function terangi(titik) {
+  sinar.forEach((m, i) => { m.visible = !!titik[i]; if (titik[i]) { m.position.set(titik[i].x, 1.25, titik[i].z); m.material.opacity = 0.42 + 0.05 * Math.sin(G.time * 3 + i); } });
+}
 export const nanti = (t, f) => late.push({ t, f });
 export const sapu = (z, x, end) => sweeps.push({ z, x, last: x + 2, end, ke: 0 });
 // apakah titik (x, z) sedang dilewati sapuan Terompet Kabut
@@ -1104,9 +1113,10 @@ const jangkau = new T.InstancedMesh(tanda.geometry, new T.MeshBasicMaterial({ co
 jangkau.frustumCulled = false;
 jangkau.count = 0;
 S.add(jangkau);
-export function sorotPetak(l, c, sejauh = 0) {
+export function sorotPetak(l, c, sejauh = 0, sekitar = false) {
   jangkau.count = 0;
   if (l && sejauh) for (let x = c + 1; x <= Math.min(9, c + sejauh); x++) { const p = at(l, x); jangkau.setMatrixAt(jangkau.count++, mat(p.x, 1.16, p.z)); }
+  if (l && sekitar) for (let a = l - 1; a <= l + 1; a++) for (let x = c - 1; x <= c + 1; x++) if ((a != l || x != c) && a >= 1 && a <= 5 && x >= 1 && x <= 9) { const p = at(a, x); jangkau.setMatrixAt(jangkau.count++, mat(p.x, 1.16, p.z)); }
   jangkau.instanceMatrix.needsUpdate = true;
   sorot.visible = !!l;
   if (l) {
@@ -1278,8 +1288,8 @@ export function potret(kinds, warna) {
     if (k == "Landak") a.base = a.clip = "siap";
     draw(k, mat(0, 0, 0), sample(k, a.clip, 0));
     kirimPool();
-    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : { Setrum: 3.9, Cumi: 4.2, KudaLaut: 4.4, Kerang: 2.9 }[k] || 3,
-      d = k == "Landak" ? 14 : { Setrum: 20, Cumi: 20, KudaLaut: 21, Kerang: 18 }[k] || 17;
+    const t = k == "Jangkar" ? 3.4 : k == "KembangApi" ? 3.3 : k == "Landak" ? 2 : { Setrum: 3.9, Cumi: 4.2, KudaLaut: 4.4, Kerang: 2.9, Sungut: 4.1, Duri: 1.2 }[k] || 3,
+      d = k == "Landak" ? 14 : { Setrum: 20, Cumi: 20, KudaLaut: 21, Kerang: 18, Sungut: 21, Duri: 15 }[k] || 17;
     c.position.set(d * 0.62, t + d * 0.3, d * 0.74);
     c.lookAt(0, t, 0);
     sun.shadow.needsUpdate = true;
