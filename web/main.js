@@ -384,7 +384,7 @@ async function maju(dt) {
 let lalu;
 function putaran(n) {
   const lewat = (n - (lalu ?? n)) / 1000, asli = Math.min(lewat, 0.1);
-  if (lalu) P.ukurMutu(lewat);
+  if (lalu && layar == "main") P.ukurMutu(lewat); // hanya diukur saat bermain, bukan saat memuat
   lalu = n;
   if (n > pesanAkhir) $("pesan").textContent = "";
   if (n > seruAkhir) $("seru").hidden = true;
@@ -421,6 +421,7 @@ async function mulai() {
   ronde++;
   bersihkan();
   await mesin.mulai((Math.random() * 1e9) | 0, G.map);
+  P.segarkanMutu();
   baraLama = -1; faseLama = ""; lamaNaik = 0; papan = null;
   ke("main");
   tegakLama = tegak();
@@ -619,6 +620,11 @@ for (const b of document.querySelectorAll(".bunyi")) b.addEventListener("click",
 for (const j of ["pointerdown", "pointerup", "keydown"]) addEventListener(j, () => S.bangunkan(), true);
 document.addEventListener("click", (e) => { const b = e.target.closest?.("button"); if (b && !b.closest("#kartu,#pilihan,#gerak")) S.bunyi("ketuk"); });
 S.atur(!simpanan.bisu); gambarSuara();
+const GRAFIS = { otomatis: "Otomatis", tinggi: "Tinggi", hemat: "Hemat" };
+function gambarGrafis() { for (const b of document.querySelectorAll(".grafis")) b.textContent = "Grafis: " + GRAFIS[simpanan.grafis]; }
+if (!GRAFIS[simpanan.grafis]) simpanan.grafis = "otomatis";
+for (const b of document.querySelectorAll(".grafis")) b.addEventListener("click", () => { const k = Object.keys(GRAFIS); simpanan.grafis = k[(k.indexOf(simpanan.grafis) + 1) % 3]; simpan(); P.aturMutu(simpanan.grafis); gambarGrafis(); });
+gambarGrafis();
 tekan("ulang", () => mulai().catch(gagal));
 tekan("keMenu", keMenu);
 tekan("akhirMenu", keMenu);
@@ -663,6 +669,7 @@ try {
   kemajuan(85, "Menyalakan mercusuar…");
   terompet = [1, 2, 3, 4, 5].map(() => P.newA("Terompet", "diam"));
   pas();
+  P.aturMutu(simpanan.grafis);
   const foto = P.potret(daftar.penjaga.map((x) => x.kind), "#4a5f96");
   $("kartu").innerHTML = daftar.penjaga.map((d) => `<button id="k-${d.kind}" data-k="${d.kind}" data-harga="${d.cost}" aria-pressed="false" aria-label="${d.name}, ${d.cost} Bara"><img src="${foto[d.kind]}" alt="" draggable="false"><span>${d.name}</span><b>${d.cost}</b></button>`).join("");
   $("panIsi").innerHTML = daftar.penjaga.map((d) => `<li><img src="${foto[d.kind]}" alt=""><div><b>${d.name}</b> <i>${d.cost} Bara</i><br>${d.info}</div></li>`).join("");

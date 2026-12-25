@@ -828,6 +828,7 @@ vec2 q=d.xz/(d.y+.16);float k=smoothstep(.46,.72,fb(q*1.1+3.))*smoothstep(.02,.1
 float s=dot(d,sd);c+=vec3(1.,.55,.2)*.4*pow(max(s,0.),40.);c=mix(c,vec3(1.,.88,.56),smoothstep(.9972,.9980,s));c=pow(c,vec3(2.2));c+=vec3(3.,1.9,.8)*smoothstep(.9972,.9980,s);gl_FragColor=vec4(c,1.);}`,
   }),
 );
+sky.renderOrder = 2; // laut lalu langit digambar paling akhir, jadi bagian yang tertutup map tidak ikut dihitung
 S.add(sky);
 const post = (d, d2, h, x, y, z, m) => {
   const o = new T.Mesh(new T.CylinderGeometry(d2 / 2, d / 2, h, 48), m);
@@ -837,6 +838,7 @@ const post = (d, d2, h, x, y, z, m) => {
 };
 const sea = new T.Mesh(new T.PlaneGeometry(1300, 1300).rotateX(-Math.PI / 2), HQ.sea(0x2c6f86));
 sea.position.y = -2.5;
+sea.renderOrder = 1;
 S.add(sea);
 const stage = post(17, 18, 1, 0, 0.5, 0, std(0x8a6248, { map: planks, roughness: 0.7 }));
 S.add(stage);
@@ -1067,14 +1069,17 @@ export function cincin(p, level) {
   }
 }
 
-// ukuran dan mutu: turun sendiri bila perangkat tidak kuat
+// ukuran dan mutu: menyesuaikan kekuatan perangkat. r = ketajaman, s = bayangan diperbarui tiap s bingkai, h = penghalusan tepi.
+// Pilihan otomatis berhenti di HEMAT - 1: gambar tetap tajam dan bayangan tetap ada. HEMAT hanya bila dipilih pemain.
 const MUTU = [
-  { r: 1.75, s: 1 },
-  { r: 1.3, s: 2 },
-  { r: 1, s: 3 },
-  { r: 0.8, s: 6 },
-  { r: 0.65, s: 12 },
+  { r: 1.75, s: 1, h: 4 },
+  { r: 1.3, s: 2, h: 4 },
+  { r: 1, s: 3, h: 4 },
+  { r: 1, s: 6, h: 2 },
+  { r: 0.65, s: 12, h: 2 },
 ];
+const HEMAT = MUTU.length - 1;
+let caraMutu = "otomatis", lancar = 0, batas = 0; // batas = tingkat terbaik yang masih dicoba
 let mutu = 0,
   kotak = [1, 1],
   hitung = 0,
@@ -1092,19 +1097,36 @@ export function ukuran(w, h) {
 }
 export function ukurMutu(dt) {
   if (dt > 3 || document.hidden) {
-    contoh = lambat = 0;
+    contoh = lambat = lancar = 0;
     return;
   }
+  if (caraMutu != "otomatis") return;
   contoh++;
   lambat += dt;
   if (lambat < 2.5) return;
   const fps = contoh / lambat;
   contoh = lambat = 0;
-  if (fps < 32 && mutu < MUTU.length - 1) {
-    mutu++;
-    if (mutu == MUTU.length - 1) sun.castShadow = false;
-    ukuran(...kotak);
-  }
+  lancar = fps > 50 ? lancar + 1 : 0;
+  if (fps < 32 && mutu < HEMAT - 1) {
+    pakaiMutu(mutu + 1);
+    batas = mutu; // tingkat di atasnya terbukti berat, jadi tidak dicoba lagi sampai pertandingan berikutnya
+  } else if (lancar >= 3 && mutu > batas) pakaiMutu(mutu - 1);
+}
+function pakaiMutu(n) {
+  mutu = n; lancar = 0;
+  HQ.halus(MUTU[n].h);
+  sun.castShadow = n != HEMAT;
+  sun.shadow.needsUpdate = true;
+  ukuran(...kotak);
+}
+export function aturMutu(cara) {
+  caraMutu = cara; batas = contoh = lambat = 0;
+  pakaiMutu(cara == "hemat" ? HEMAT : 0);
+}
+// perlambatan sesaat (memuat map, program lain) tidak boleh menurunkan gambar untuk seterusnya
+export function segarkanMutu() {
+  contoh = lambat = lancar = 0;
+  if (caraMutu == "otomatis" && batas > 0) batas--;
 }
 export const mutuKini = () => mutu;
 
@@ -1136,9 +1158,13 @@ export function mulaiBingkai(dt) {
 function kirimPool() {
   for (const k in pools) {
     const p = pools[k];
-    p.instanceMatrix.needsUpdate = true;
-    if (p.rusak) p.rusak.needsUpdate = true;
-    if (p.instanceColor) p.instanceColor.needsUpdate = true;
+    // hanya isi yang terpakai yang dikirim ke kartu grafis; yang kosong tidak digambar sama sekali
+    if (!(p.visible = p.count > 0)) continue;
+    for (const a of [p.instanceMatrix, p.rusak, p.instanceColor]) if (a) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, p.count * a.itemSize);
+      a.needsUpdate = true;
+    }
   }
 }
 export function selesaiBingkai(k, jarak, fokus) {

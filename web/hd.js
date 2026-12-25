@@ -364,6 +364,8 @@ vec2 o=clamp(u-g/vec2(asp,1.),0.001,.999);vec3 x=texture2D(t,o).rgb;if(!(x.r+x.g
     fin.uniforms.asp.value = w / h;
     bl.forEach((p, i) => p.forEach((r) => r.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2)))));
   };
+  // jumlah contoh penghalus tepi; sasaran gambar dibuat ulang bila berubah
+  const halus = (n) => { if (main.samples != n) { main.samples = n; main.dispose(); } };
   const render = (ex) => {
     R.setRenderTarget(main);
     R.render(S, cam);
@@ -391,5 +393,5 @@ vec2 o=clamp(u-g/vec2(asp,1.),0.001,.999);vec3 x=texture2D(t,o).rgb;if(!(x.r+x.g
     fin.uniforms.ex.value = ex;
     pass(fin, null);
   };
-  return { skin, unpack, matOf, setEnv, sea, size, render, gel: fin.uniforms.gel.value };
+  return { skin, unpack, matOf, setEnv, sea, size, halus, render, gel: fin.uniforms.gel.value };
 };

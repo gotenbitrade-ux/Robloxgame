@@ -79,7 +79,7 @@ button:disabled{opacity:.5;cursor:default}
 .ikon.bunyi[aria-pressed]{background:var(--deep);color:var(--ink)}
 .bunyi:not(.ikon)[aria-pressed]{background:var(--mid);color:var(--ink)}
 .bunyi[aria-pressed=true] .mati,.bunyi[aria-pressed=false] .hidup{display:none}
-#kartu .tunjuk{animation:tunjuk 1s ease-in-out infinite alternate}
+#kartu .tunjuk{animation:tunjuk 1s steps(2,jump-none) infinite alternate}
 @keyframes tunjuk{from{box-shadow:0 0 0 2px #ffb64855}to{box-shadow:0 0 0 4px var(--sun)}}
 #galeri{position:fixed;left:0;right:0;bottom:0;background:var(--deep);padding:12px 12px calc(12px + var(--ab));display:grid;gap:10px;justify-items:center;text-align:center}
 #galeri div{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:3px;scrollbar-width:none}
@@ -118,11 +118,11 @@ button:disabled{opacity:.5;cursor:default}
 <p id="pesan" role="status"></p>
 <p id="seru" class="besar" hidden></p>
 
-<div id="jeda" class="layar" hidden><h2>Jeda</h2><button id="lanjut" class="utama">Lanjutkan</button><div class="baris"><button id="ulang">Mulai lagi</button><button id="keMenu">Ke menu</button></div><div class="baris"><button id="jedaPanduan">Cara bermain</button><button class="bunyi" aria-pressed="true">Suara: nyala</button></div></div>
+<div id="jeda" class="layar" hidden><h2>Jeda</h2><button id="lanjut" class="utama">Lanjutkan</button><div class="baris"><button id="ulang">Mulai lagi</button><button id="keMenu">Ke menu</button></div><div class="baris"><button id="jedaPanduan">Cara bermain</button><button class="bunyi" aria-pressed="true">Suara: nyala</button><button class="grafis">Grafis: Otomatis</button></div></div>
 <div id="akhir" class="layar" hidden><h2 id="akhirJudul"></h2><p id="akhirIsi"></p><button id="akhirUtama" class="utama"></button><div class="baris"><button id="akhirUlang">Ulangi map ini</button><button id="akhirMenu">Ke menu</button></div></div>
 <div id="menu" class="layar" hidden>
   <header><h1>Mercusuar Terakhir</h1><p id="rekor"></p></header>
-  <section><div id="peta" role="group" aria-label="Pilih map"></div><div class="baris"><button id="mulai" class="utama">Mulai bermain</button></div><div class="baris"><button id="kePanduan">Cara bermain</button><button id="keGaleri">Lihat karakter</button><button class="bunyi" aria-pressed="true">Suara: nyala</button></div></section>
+  <section><div id="peta" role="group" aria-label="Pilih map"></div><div class="baris"><button id="mulai" class="utama">Mulai bermain</button></div><div class="baris"><button id="kePanduan">Cara bermain</button><button id="keGaleri">Lihat karakter</button><button class="bunyi" aria-pressed="true">Suara: nyala</button><button class="grafis">Grafis: Otomatis</button></div></section>
 </div>
 <div id="panduan" class="layar" hidden><div>
   <h2>Cara bermain</h2>
